@@ -1,0 +1,6 @@
+import { describe, expect, it } from 'vitest';
+import { chooseRandomPassage, passageLengthStats, validateCustomPassage } from './customPassages';
+describe('custom passage handling',()=>{
+ it('normalizes and validates typed or imported text without changing content structure',()=>{const p=validateCustomPassage({title:'Test item',category:'General English',difficulty:'Expert',text:'A coherent passage has enough useful content.\r\n\r\nThis second paragraph completes it.'});expect(p.text).toContain('\n\n');expect(passageLengthStats(p.text).actualWords).toBeGreaterThan(10);expect(passageLengthStats(p.text).standardizedWords).toBe(passageLengthStats(p.text).characters/5);});
+ it('rejects invalid text, reports no random result for empty constraints, and avoids recent choices when possible',()=>{expect(()=>validateCustomPassage({title:'x',category:'Legal',difficulty:'Advanced',text:'short'})).toThrow();expect(chooseRandomPassage([],[])).toBeNull();const list=[{id:'a',title:'A',category:'Legal',difficulty:'Expert' as const,text:'text'},{id:'b',title:'B',category:'Legal',difficulty:'Expert' as const,text:'text'}];expect(chooseRandomPassage(list,['a'],()=>0)?.passage.id).toBe('b');expect(chooseRandomPassage(list,['a','b'],()=>0)?.reusedRecent).toBe(true);});
+});

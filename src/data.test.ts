@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildContinuousPassage, filterPassages, passages, phase1Passages } from './passages';
+import { buildBackup,clearUserData,defaultSettings,loadSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,type CustomPassage,type Session,type StoredExam } from './storage';
+
+describe('passage library', () => {
+  it('contains 50 distinct original practice passages across categories and difficulty levels', () => {
+    expect(phase1Passages).toHaveLength(50); expect(new Set(phase1Passages.map((p) => p.text)).size).toBe(50);
+    expect(new Set(passages.map((p) => p.category)).size).toBeGreaterThanOrEqual(5);
+  });
+  it('filters by category, difficulty, and length', () => {
+    const legalExpert = filterPassages('Legal English', 'Expert');
+    expect(legalExpert.length).toBeGreaterThan(0); expect(legalExpert.every((p) => p.category === 'Legal English' && p.difficulty === 'Expert')).toBe(true);
+    expect(filterPassages('All', 'All', 'Long').every((p) => p.text.length >= 520)).toBe(true);
+    expect(filterPassages('All', 'All', 'Long').length).toBeGreaterThan(0);
+    expect(passages.filter((p) => p.text.includes('\n\n')).length).toBeGreaterThanOrEqual(5);
+  });
+  it('offers a unique continuous set long enough for a 30-minute session at 75 WPM', () => {
+    const run = buildContinuousPassage(passages[0]);
+    expect(run.text.length).toBeGreaterThanOrEqual(5 * 75 * 30);
+    expect(phase1Passages.every((p) => run.text.split(p.text).length - 1 === 1)).toBe(true);
+    expect(run.title).toContain('continuous set');
+  });
+});
+
+describe('local persistence', () => {
+  beforeEach(async () => { localStorage.clear(); await new Promise<void>((resolve, reject) => { const req = indexedDB.deleteDatabase('ap-typing-trainer'); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); req.onblocked = () => reject(new Error('IndexedDB deletion was blocked')); }); });
+  it('loads defaults, persists valid settings, and recovers from invalid stored JSON', () => {
+    expect(loadSettings()).toEqual(defaultSettings);
+    persistSettings({ ...defaultSettings, targetWpm: 55 }); expect(loadSettings().targetWpm).toBe(55);
+    localStorage.setItem('ap-typing-settings-v1', '{bad'); expect(loadSettings()).toEqual(defaultSettings);
+  });
+  it('stores history once per id and reads newest first', async () => {
+    const base = { grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, entryEvents: 103, correctEntryEvents: 101, incorrectEntryEvents: 2, historicalAccuracy: 98.1, uncorrectedMistakes: 0, completion: 40, activeSeconds: 30, passageId: 'p-01', passageTitle: 'One', mode: 'Practice' as const, duration: 30 };
+    const s1: Session = { ...base, id: 'one', completedAt: '2026-12-01T00:00:00.000Z' };
+    const s2: Session = { ...base, id: 'two', completedAt: '2026-12-02T00:00:00.000Z' };
+    expect(await saveSession(s1)).toBe(true); expect(await saveSession(s1)).toBe(false); await saveSession(s2);
+    expect((await readSessions()).map((s) => s.id)).toEqual(['two', 'one']);
+  });
+  it('keeps legacy history readable and ignores malformed stored rows', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('ap-typing-trainer', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('sessions', { keyPath: 'id' });
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result; const tx = db.transaction('sessions', 'readwrite'); const store = tx.objectStore('sessions');
+        store.add({ id: 'legacy', passageId: 'p-01', passageTitle: 'Earlier session', mode: 'Practice', completedAt: '2026-01-01T00:00:00.000Z', duration: 30, grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, completion: 40, activeSeconds: 30 });
+        store.add({ id: 'broken', passageId: 'p-02', passageTitle: 'Bad record', mode: 'Practice', completedAt: 'not a date' });
+        tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+    const sessions = await readSessions();
+    expect(sessions).toHaveLength(1); expect(sessions[0].id).toBe('legacy');
+    expect(sessions[0].entryEvents).toBe(100); expect(sessions[0].historicalAccuracy).toBe(90);
+    const migrated: StoredExam = { id:'exam-one', status:'interrupted', startedAt:'2026-01-02T00:00:00.000Z', finishedAt:'2026-01-02T00:01:00.000Z', passageId:'p-77', passageTitle:'Synthetic examination', configuration:{ durationMinutes:15 }, answer:'', reason:'interrupted-after-reload-or-browser-close', metrics:sessions[0]!, intervals:[], mode:'exam', weaknessSummary:[] };
+    expect(await saveExam(migrated)).toBe(true); expect(await readExams()).toMatchObject([{ id:'exam-one', status:'interrupted' }]);
+    expect((await readSessions()).map((s) => s.id)).toEqual(['legacy']);
+  });
+  it('calculates dashboard figures from actual stored sessions', () => {
+    const base = { grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, entryEvents: 103, correctEntryEvents: 101, incorrectEntryEvents: 2, historicalAccuracy: 98.1, uncorrectedMistakes: 0, completion: 40, activeSeconds: 65, passageId: 'p-01', passageTitle: 'One', mode: 'Practice' as const, duration: 65 };
+    const sessions = [{ ...base, id: 'today', completedAt: new Date().toISOString() }, { ...base, id: 'old', netWpm: 24, accuracy: 96, completedAt: '2026-01-01T00:00:00.000Z' }];
+    expect(summarize(sessions)).toMatchObject({ todaySeconds: 65, todayCount: 1, totalCount: 2, averageWpm: 21, bestWpm: 24, averageAccuracy: 93 });
+  });
+  it('round-trips all local records and preferences through a non-destructive versioned backup', async()=>{
+    const metrics={grossWpm:30,netWpm:28,accuracy:95,entered:100,correct:95,incorrect:5,correctedMistakes:2,remainingMistakes:3,errorPercentage:5,wordsTyped:20,entryEvents:105,correctEntryEvents:100,incorrectEntryEvents:5,historicalAccuracy:95.2,uncorrectedMistakes:3,completion:50,activeSeconds:120};
+    const session:Session={...metrics,id:'backup-session',passageId:'p-01',passageTitle:'Built in',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:120};
+    const timed:Session={...session,id:'backup-timed',mode:'Timed test',passageTitle:'Timed built in'};
+    const exam:StoredExam={id:'backup-exam',status:'completed',startedAt:'2026-12-20T01:00:00.000Z',finishedAt:'2026-12-20T01:10:00.000Z',passageId:'p-77',passageTitle:'Synthetic exam',configuration:{durationMinutes:10},answer:'text',reason:'timer-expired',metrics,intervals:[],mode:'exam',weaknessSummary:[]};
+    const phase2=[{...exam,id:'backup-interrupted',status:'interrupted' as const,mode:'exam' as const,reason:'reload'},{...exam,id:'backup-accuracy',mode:'accuracy' as const},{...exam,id:'backup-drill',mode:'drill' as const},{...exam,id:'backup-endurance',mode:'endurance' as const,intervals:[{start:0,end:60,netWpm:28}]}];
+    const passage:CustomPassage={id:'custom-one',title:'Custom record',category:'General English',difficulty:'Advanced',text:'A sufficiently long synthetic custom practice text.',origin:'custom',createdAt:'2026-12-20T00:00:00.000Z',updatedAt:'2026-12-20T00:00:00.000Z'};
+    const generated:CustomPassage={...passage,id:'ai-one',title:'Mock generated',origin:'ai-generated'};
+    await saveSession(session);await saveSession(timed);for(const record of [exam,...phase2])await saveExam(record);await saveCustomPassage(passage);await saveCustomPassage(generated);await savePlanCompletion({id:'plan-one',activityId:'activity-one',date:'2026-12-20',completedAt:'2026-12-20T02:00:00.000Z'});persistSettings({...defaultSettings,dailyPracticeMinutes:75,examinationDate:'2027-01-15'});
+    const backup=await buildBackup();expect(backup.schemaVersion).toBe(1);expect(backup.sessions).toHaveLength(2);expect(backup.exams).toHaveLength(5);expect(backup.customPassages).toHaveLength(2);expect(backup.planCompletions).toHaveLength(1);expect(JSON.stringify(backup)).not.toContain('AI_API_KEY');
+    await clearUserData();const result=await restoreBackup(JSON.parse(JSON.stringify(backup)));expect(Object.values(result.added).reduce((a,b)=>a+b,0)).toBe(10);const restoredSessions=await readSessions();const restoredExams=await readExams();const restoredPassages=await readCustomPassages();expect(restoredSessions.map((x)=>x.id).sort()).toEqual(['backup-session','backup-timed']);expect(restoredSessions.find((x)=>x.id==='backup-session')).toMatchObject({netWpm:28,accuracy:95,entryEvents:105,duration:120});expect(restoredExams.map((x)=>x.id).sort()).toEqual(['backup-accuracy','backup-drill','backup-endurance','backup-exam','backup-interrupted']);expect(restoredExams.find((x)=>x.id==='backup-interrupted')).toMatchObject({status:'interrupted',mode:'exam',metrics:{netWpm:28,accuracy:95}});expect(restoredExams.find((x)=>x.id==='backup-endurance')?.intervals).toEqual([{start:0,end:60,netWpm:28}]);expect(restoredPassages.map((x)=>x.id).sort()).toEqual(['ai-one','custom-one']);expect(restoredPassages.find((x)=>x.id==='ai-one')).toMatchObject({origin:'ai-generated',text:passage.text});expect((await readPlanCompletions())[0]?.id).toBe('plan-one');expect(loadSettings()).toMatchObject({dailyPracticeMinutes:75,examinationDate:'2027-01-15'});
+    const again=await restoreBackup(backup);expect(Object.values(again.added).every((x)=>x===0)).toBe(true);
+  });
+  it('rejects malformed backup data before merging and keeps existing records intact',async()=>{
+    const s:Session={grossWpm:20,netWpm:18,accuracy:90,entered:10,correct:9,incorrect:1,correctedMistakes:0,remainingMistakes:1,errorPercentage:10,wordsTyped:2,entryEvents:10,correctEntryEvents:9,incorrectEntryEvents:1,historicalAccuracy:90,uncorrectedMistakes:1,completion:1,activeSeconds:10,id:'keep',passageId:'p-01',passageTitle:'Keep',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:10};await saveSession(s);const backup=await buildBackup();const invalid={...backup,schemaVersion:2};await expect(restoreBackup(invalid)).rejects.toThrow(/Unsupported/);expect((await readSessions()).map((x)=>x.id)).toEqual(['keep']);
+  });
+  it('rolls back every backup record and restores prior settings when the IndexedDB transaction aborts',async()=>{
+    const base:Omit<Session,'id'>={grossWpm:20,netWpm:18,accuracy:90,entered:10,correct:9,incorrect:1,correctedMistakes:0,remainingMistakes:1,errorPercentage:10,wordsTyped:2,entryEvents:10,correctEntryEvents:9,incorrectEntryEvents:1,historicalAccuracy:90,uncorrectedMistakes:1,completion:1,activeSeconds:10,passageId:'p-01',passageTitle:'Keep',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:10};
+    await saveSession({...base,id:'keep'});persistSettings({...defaultSettings,targetWpm:55});const backup=await buildBackup();backup.sessions.push({...base,id:'incoming'});persistSettings({...defaultSettings,targetWpm:77});
+    const original=IDBDatabase.prototype.transaction;let armed=true;IDBDatabase.prototype.transaction=function(...args:Parameters<IDBDatabase['transaction']>){const tx=original.apply(this,args);if(armed&&args[1]==='readwrite'&&Array.isArray(args[0])&&args[0].includes('sessions')){armed=false;queueMicrotask(()=>{try{tx.abort();}catch{}});}return tx;};
+    try{await expect(restoreBackup(backup)).rejects.toThrow();}finally{IDBDatabase.prototype.transaction=original;}
+    expect((await readSessions()).map((x)=>x.id)).toEqual(['keep']);expect(loadSettings().targetWpm).toBe(77);
+  });
+  it('upgrades a Phase 2 database without discarding its stores',async()=>{
+    await new Promise<void>((resolve,reject)=>{const req=indexedDB.open('ap-typing-trainer',2);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('sessions'))req.result.createObjectStore('sessions',{keyPath:'id'});if(!req.result.objectStoreNames.contains('exams'))req.result.createObjectStore('exams',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;const tx=db.transaction(['sessions','exams'],'readwrite');tx.objectStore('sessions').put({id:'phase2-row',passageId:'p-01',passageTitle:'Retained',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:0,grossWpm:0,netWpm:0,accuracy:0,entered:0,correct:0,incorrect:0,correctedMistakes:0,remainingMistakes:0,errorPercentage:0,wordsTyped:0,completion:0,activeSeconds:0});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};req.onerror=()=>reject(req.error);});expect((await readSessions()).map((x)=>x.id)).toContain('phase2-row');expect(await readCustomPassages()).toEqual([]);
+  });
+});

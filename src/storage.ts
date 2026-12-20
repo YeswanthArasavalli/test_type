@@ -1,0 +1,144 @@
+import type { Metrics } from './engine';
+export type Settings = { targetWpm: number; targetAccuracy: number; fontSize: number; fontFamily: string; lineSpacing: number; defaultDuration: number; defaultCategory: string; defaultDifficulty: string; dailyPracticeMinutes:number; examinationDate:string; preferredExamDuration:number };
+export const defaultSettings: Settings = { targetWpm: 45, targetAccuracy: 98, fontSize: 22, fontFamily: 'Georgia', lineSpacing: 1.8, defaultDuration: 0, defaultCategory: 'All', defaultDifficulty: 'All', dailyPracticeMinutes:45, examinationDate:'', preferredExamDuration:15 };
+export type CompletionReason = 'passage-complete' | 'content-complete' | 'manual' | 'timer-expired';
+export type Session = Metrics & { id: string; passageId: string; passageTitle: string; passageTextSnapshot?: string; mode: 'Practice' | 'Timed test'; completionReason?: CompletionReason; completedAt: string; duration: number; entryMetricsAvailable?: boolean };
+const DB_NAME = 'ap-typing-trainer';
+const DB_VERSION = 3;
+
+function database(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('IndexedDB is unavailable'));
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('sessions')) request.result.createObjectStore('sessions', { keyPath: 'id' }); if (!request.result.objectStoreNames.contains('exams')) request.result.createObjectStore('exams', { keyPath: 'id' }); if (!request.result.objectStoreNames.contains('customPassages')) request.result.createObjectStore('customPassages', { keyPath: 'id' }); if (!request.result.objectStoreNames.contains('planCompletions')) request.result.createObjectStore('planCompletions', { keyPath: 'id' }); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Could not open local history'));
+  });
+}
+
+export type StoredExam = { id: string; status: 'completed' | 'interrupted'; startedAt: string; finishedAt: string; passageId: string; passageTitle: string; passageTextSnapshot?: string; configuration: unknown; answer: string; reason: string; metrics: Metrics; intervals: unknown[]; mode: 'exam' | 'accuracy' | 'drill' | 'endurance'; weaknessSummary: unknown[] };
+export type CustomPassage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; origin: 'custom' | 'ai-generated'; createdAt: string; updatedAt: string };
+export type PlanCompletion = { id: string; activityId: string; date: string; completedAt: string; linkedSessionId?: string };
+export type BackupData = { format: 'type-ap-backup'; schemaVersion: 1; exportedAt: string; sessions: Session[]; exams: StoredExam[]; customPassages: CustomPassage[]; planCompletions: PlanCompletion[]; settings: Settings };
+export async function saveExam(exam: StoredExam): Promise<boolean> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('exams', 'readwrite'); const store = tx.objectStore('exams'); const check = store.get(exam.id);
+    check.onsuccess = () => { if (!check.result) store.add(exam); };
+    tx.oncomplete = () => { db.close(); resolve(!check.result); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+export async function readExams(): Promise<StoredExam[]> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('exams', 'readonly').objectStore('exams').getAll();
+    request.onsuccess = () => { db.close(); resolve((request.result as unknown[]).filter(isStoredExam).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+function allFromStore<T>(db: IDBDatabase, name: string) { return new Promise<T[]>((resolve,reject) => { const r=db.transaction(name,'readonly').objectStore(name).getAll(); r.onsuccess=()=>resolve(r.result as T[]); r.onerror=()=>reject(r.error); }); }
+export async function readCustomPassages() { const db=await database(); try { return (await allFromStore<CustomPassage>(db,'customPassages')).filter(isCustomPassage).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)); } finally { db.close(); } }
+export async function saveCustomPassage(item: CustomPassage) { if (!isCustomPassage(item)) throw new Error('Custom passage is invalid.'); const db=await database(); return new Promise<void>((resolve,reject)=>{ const tx=db.transaction('customPassages','readwrite'); tx.objectStore('customPassages').put(item); tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>{db.close();reject(tx.error);}; tx.onabort=()=>{db.close();reject(tx.error??new Error('Passage save was cancelled.'));}; }); }
+export async function deleteCustomPassage(id: string) { const db=await database(); return new Promise<void>((resolve,reject)=>{ const tx=db.transaction('customPassages','readwrite'); tx.objectStore('customPassages').delete(id); tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>{db.close();reject(tx.error);}; }); }
+export async function clearUserData(){const db=await database();return new Promise<void>((resolve,reject)=>{const tx=db.transaction(['sessions','exams','customPassages','planCompletions'],'readwrite');for(const name of ['sessions','exams','customPassages','planCompletions'])tx.objectStore(name).clear();tx.oncomplete=()=>{db.close();localStorage.removeItem('ap-typing-settings-v1');localStorage.removeItem('typing-active-exam-v1');resolve();};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error??new Error('Data deletion was rolled back.'));};});}
+export async function readPlanCompletions() { const db=await database(); try { return (await allFromStore<PlanCompletion>(db,'planCompletions')).filter(isPlanCompletion); } finally { db.close(); } }
+export async function savePlanCompletion(item: PlanCompletion) { const db=await database(); return new Promise<boolean>((resolve,reject)=>{ const tx=db.transaction('planCompletions','readwrite'); const store=tx.objectStore('planCompletions'); const check=store.get(item.id); check.onsuccess=()=>{if(!check.result)store.add(item);}; tx.oncomplete=()=>{db.close();resolve(!check.result);}; tx.onerror=()=>{db.close();reject(tx.error);}; }); }
+
+export async function buildBackup(): Promise<BackupData> { const [sessions,exams,customPassages,planCompletions]=await Promise.all([readSessions(),readExams(),readCustomPassages(),readPlanCompletions()]); return {format:'type-ap-backup',schemaVersion:1,exportedAt:new Date().toISOString(),sessions,exams,customPassages,planCompletions,settings:loadSettings()}; }
+export function validateBackup(value: unknown): { backup: BackupData; counts: Record<string,number>; duplicateIds: number } {
+ if(!value||typeof value!=='object')throw new Error('Backup must contain a JSON object.'); const x=value as Partial<BackupData>;
+ if(x.format!=='type-ap-backup'||x.schemaVersion!==1)throw new Error('Unsupported backup format or version.');
+ if(!Array.isArray(x.sessions)||!Array.isArray(x.exams)||!Array.isArray(x.customPassages)||!Array.isArray(x.planCompletions)||!x.settings||typeof x.settings!=='object')throw new Error('Backup is missing required data sections.');
+ if(!x.sessions.every(isSession)||!x.exams.every(isStoredExam)||!x.customPassages.every(isCustomPassage)||!x.planCompletions.every(isPlanCompletion))throw new Error('Backup contains an invalid or incompatible record. No data was restored.');
+ const unique=<T extends {id:string}>(items:T[])=>{const map=new Map<string,T>();let duplicates=0; for(const item of items){if(map.has(item.id)){duplicates++;continue;}map.set(item.id,item);}return {items:[...map.values()],duplicates};};
+ const a=unique(x.sessions),b=unique(x.exams),c=unique(x.customPassages),d=unique(x.planCompletions); const settings=normalizeSettings(x.settings);
+ return {backup:{format:'type-ap-backup',schemaVersion:1,exportedAt:typeof x.exportedAt==='string'?x.exportedAt:new Date().toISOString(),sessions:a.items.map(normalizeSession),exams:b.items,customPassages:c.items,planCompletions:d.items,settings},counts:{sessions:a.items.length,exams:b.items.length,customPassages:c.items.length,planCompletions:d.items.length},duplicateIds:a.duplicates+b.duplicates+c.duplicates+d.duplicates};
+}
+export async function restoreBackup(raw: unknown): Promise<{ added: Record<string,number>; duplicateIds:number }> {
+ const {backup,duplicateIds}=validateBackup(raw); const priorSettings=loadSettings();
+ try { persistSettings(backup.settings); } catch { throw new Error('Browser settings storage is unavailable. No practice data was restored.'); }
+ let db:IDBDatabase;
+ try { db=await database(); } catch(error) { try { persistSettings(priorSettings); } catch {} throw error; }
+ try { const tx=db.transaction(['sessions','exams','customPassages','planCompletions'],'readwrite');
+  const names=['sessions','exams','customPassages','planCompletions'] as const; const incoming=[backup.sessions,backup.exams,backup.customPassages,backup.planCompletions] as Array<Array<{id:string}>>; const added={sessions:0,exams:0,customPassages:0,planCompletions:0};
+  const requests=names.map((name)=>tx.objectStore(name).getAll());
+  requests.forEach((req,index)=>{req.onsuccess=()=>{const known=new Set((req.result as Array<{id:string}>).map((v)=>v.id));const store=tx.objectStore(names[index]!);for(const item of incoming[index]!){if(!known.has(item.id)){store.add(item);known.add(item.id);added[names[index] as keyof typeof added]++;}}};});
+  await new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('Restore transaction was rolled back.'));});
+  return {added,duplicateIds};
+ } catch(error) { try { persistSettings(priorSettings); } catch {} throw error; } finally { db.close(); }
+}
+
+function isCustomPassage(v:unknown):v is CustomPassage { if(!v||typeof v!=='object')return false;const x=v as Partial<CustomPassage>;return typeof x.id==='string'&&x.id.length>0&&typeof x.title==='string'&&x.title.trim().length>0&&typeof x.category==='string'&&['Intermediate','Advanced','Expert'].includes(x.difficulty??'')&&typeof x.text==='string'&&x.text.trim().length>0&&['custom','ai-generated'].includes(x.origin??'')&&typeof x.createdAt==='string'&&Number.isFinite(Date.parse(x.createdAt))&&typeof x.updatedAt==='string'&&Number.isFinite(Date.parse(x.updatedAt)); }
+function isPlanCompletion(v:unknown):v is PlanCompletion {if(!v||typeof v!=='object')return false;const x=v as Partial<PlanCompletion>;return typeof x.id==='string'&&typeof x.activityId==='string'&&typeof x.date==='string'&&typeof x.completedAt==='string'&&Number.isFinite(Date.parse(x.completedAt));}
+function isStoredExam(v:unknown):v is StoredExam {if(!v||typeof v!=='object')return false;const x=v as Partial<StoredExam>;const m=x.metrics as Partial<Metrics>|undefined;const keys=['grossWpm','netWpm','accuracy','entered','correct','incorrect','correctedMistakes','remainingMistakes','errorPercentage','wordsTyped','completion','activeSeconds'];return typeof x.id==='string'&&['completed','interrupted'].includes(x.status??'')&&typeof x.startedAt==='string'&&Number.isFinite(Date.parse(x.startedAt))&&typeof x.finishedAt==='string'&&Number.isFinite(Date.parse(x.finishedAt))&&typeof x.passageId==='string'&&typeof x.passageTitle==='string'&&(x.passageTextSnapshot===undefined||typeof x.passageTextSnapshot==='string')&&typeof x.answer==='string'&&typeof x.reason==='string'&&!!m&&keys.every((k)=>Number.isFinite(m[k as keyof Metrics]))&&['exam','accuracy','drill','endurance'].includes(x.mode??'')&&Array.isArray(x.intervals)&&Array.isArray(x.weaknessSummary);}
+
+export async function readSessions(): Promise<Session[]> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('sessions', 'readonly').objectStore('sessions').getAll();
+    request.onsuccess = () => { const items = (request.result as unknown[]).filter(isSession).map(normalizeSession).sort((a, b) => b.completedAt.localeCompare(a.completedAt)); db.close(); resolve(items); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+export async function saveSession(session: Session): Promise<boolean> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('sessions', 'readwrite');
+    const store = tx.objectStore('sessions');
+    const check = store.get(session.id);
+    check.onsuccess = () => { if (!check.result) store.add(session); };
+    tx.oncomplete = () => { db.close(); resolve(!check.result); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+export function loadSettings(): Settings {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('ap-typing-settings-v1') ?? 'null') as Partial<Settings> | null;
+    if (!parsed || typeof parsed !== 'object') return defaultSettings;
+    return normalizeSettings(parsed);
+  } catch { return defaultSettings; }
+}
+export function persistSettings(settings: Settings) { localStorage.setItem('ap-typing-settings-v1', JSON.stringify({ version: 2, ...settings })); }
+function normalizeSettings(parsed:Partial<Settings>):Settings { return { ...defaultSettings, ...parsed,
+  targetWpm: clamp(parsed.targetWpm, 10, 150, defaultSettings.targetWpm), targetAccuracy: clamp(parsed.targetAccuracy, 50, 100, defaultSettings.targetAccuracy),
+  fontSize: clamp(parsed.fontSize, 16, 36, defaultSettings.fontSize), lineSpacing: clamp(parsed.lineSpacing, 1.2, 2.6, defaultSettings.lineSpacing),
+  defaultDuration: [0, 1, 5, 10, 15, 20, 30].includes(parsed.defaultDuration ?? -1) ? parsed.defaultDuration! : 0,
+  fontFamily: ['Georgia', 'Arial', 'Verdana', 'Courier New'].includes(parsed.fontFamily ?? '') ? parsed.fontFamily! : defaultSettings.fontFamily,
+  defaultCategory: ['All', 'General English', 'Legal English', 'Court Proceedings', 'Judgments & Orders', 'Government Administration','Judgments and Orders','Official Correspondence','Administrative Reports','Procedural Notices'].includes(parsed.defaultCategory ?? '') ? parsed.defaultCategory! : 'All',
+  defaultDifficulty: ['All', 'Intermediate', 'Advanced', 'Expert'].includes(parsed.defaultDifficulty ?? '') ? parsed.defaultDifficulty! : 'All',
+  dailyPracticeMinutes:clamp(parsed.dailyPracticeMinutes,10,240,defaultSettings.dailyPracticeMinutes), examinationDate:typeof parsed.examinationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/u.test(parsed.examinationDate)?parsed.examinationDate:'', preferredExamDuration:[5,10,15,20,30].includes(parsed.preferredExamDuration??-1)?parsed.preferredExamDuration!:15,
+ }; }
+function clamp(value: unknown, min: number, max: number, fallback: number) { return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback; }
+
+function isSession(value: unknown): value is Session {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<Session>;
+  const numeric = ['grossWpm', 'netWpm', 'accuracy', 'entered', 'correct', 'incorrect', 'correctedMistakes', 'remainingMistakes', 'errorPercentage', 'wordsTyped', 'completion', 'activeSeconds', 'duration'] as const;
+  return typeof s.id === 'string' && typeof s.passageId === 'string' && typeof s.passageTitle === 'string' && (s.passageTextSnapshot===undefined||typeof s.passageTextSnapshot==='string') &&
+    (s.mode === 'Practice' || s.mode === 'Timed test') && typeof s.completedAt === 'string' && Number.isFinite(Date.parse(s.completedAt)) &&
+    numeric.every((key) => typeof s[key] === 'number' && Number.isFinite(s[key]));
+}
+
+function normalizeSession(value: Session): Session {
+  const s = value as Session & Partial<Metrics>;
+  const entryMetricsAvailable = typeof s.entryMetricsAvailable === 'boolean' ? s.entryMetricsAvailable : Number.isFinite(s.entryEvents) && Number.isFinite(s.correctEntryEvents) && Number.isFinite(s.incorrectEntryEvents) && Number.isFinite(s.historicalAccuracy);
+  return { ...s,
+    entryEvents: Number.isFinite(s.entryEvents) ? s.entryEvents! : s.entered,
+    correctEntryEvents: Number.isFinite(s.correctEntryEvents) ? s.correctEntryEvents! : s.correct,
+    incorrectEntryEvents: Number.isFinite(s.incorrectEntryEvents) ? s.incorrectEntryEvents! : s.incorrect,
+    historicalAccuracy: Number.isFinite(s.historicalAccuracy) ? s.historicalAccuracy! : s.accuracy,
+    uncorrectedMistakes: Number.isFinite(s.uncorrectedMistakes) ? s.uncorrectedMistakes! : s.remainingMistakes,
+    entryMetricsAvailable,
+    completionReason: ['passage-complete', 'content-complete', 'manual', 'timer-expired'].includes(s.completionReason ?? '') ? s.completionReason : 'manual',
+  };
+}
+
+export function summarize(sessions: Session[], now = new Date()) {
+  const today = sessions.filter((s) => new Date(s.completedAt).toDateString() === now.toDateString());
+  const avg = (items: Session[], key: 'netWpm' | 'accuracy') => items.length ? items.reduce((sum, s) => sum + s[key], 0) / items.length : 0;
+  return { todaySeconds: today.reduce((sum, s) => sum + s.duration, 0), todayCount: today.length, totalCount: sessions.length, averageWpm: avg(sessions, 'netWpm'), bestWpm: sessions.length ? Math.max(...sessions.map((s) => s.netWpm)) : 0, averageAccuracy: avg(sessions, 'accuracy') };
+}

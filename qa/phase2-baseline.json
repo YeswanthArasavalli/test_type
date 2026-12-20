@@ -1,0 +1,201 @@
+{
+  "createdAt": "2026-12-20T10:49:09.648Z",
+  "repository": {
+    "branch": "main",
+    "commits": 0,
+    "gitStatus": "Existing Phase 1 files are untracked; no committed baseline."
+  },
+  "fileCount": 38,
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 66,
+      "sha256": "1a1dbe176bc233b499d35a57db7513f2941c99ab9759f177830c9149be99005b"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 284,
+      "sha256": "0409ca042fadff68e72b24307366b9551d3e4a567337d9dfbc8f6dce25feacd2"
+    },
+    {
+      "path": ".oxlintrc.json",
+      "bytes": 245,
+      "sha256": "b4d344818a1e1bf43997e4744a9153c8eef770c98b58229cd86363dabb85ded4"
+    },
+    {
+      "path": "e2e/app.spec.ts",
+      "bytes": 5552,
+      "sha256": "098cabbdddc873036be2fa023d0084a3a7af8240f6712de429cce4abac5ccf80"
+    },
+    {
+      "path": "e2e/evidence.spec.ts",
+      "bytes": 2198,
+      "sha256": "5fe3b2f6dd4ffedf71ccc24ed0c856aedf9d5a009b383f68be989b3424786036"
+    },
+    {
+      "path": "index.html",
+      "bytes": 532,
+      "sha256": "584784d90684f4c09bfd213581d1472ffa9f48300a3e0960983000cff31d0955"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 100088,
+      "sha256": "dcefe6e5ecd13ced853bb80e7f14c2e97cf24e8f1de75bbd56a9400a44ccf527"
+    },
+    {
+      "path": "package.json",
+      "bytes": 935,
+      "sha256": "2ef3f90ea3c45636fc6c605dabbe14987eab6c67369b921b0ac123360ee35736"
+    },
+    {
+      "path": "playwright.config.ts",
+      "bytes": 440,
+      "sha256": "a5da8534fde4b06da0a7af8ac393a4305331f8deaca2a75100fa5820d339872d"
+    },
+    {
+      "path": "public/favicon.svg",
+      "bytes": 9522,
+      "sha256": "61bc9a161de58248288e6905425d7180f0624c2865007b97d763fdac12043a66"
+    },
+    {
+      "path": "public/icons.svg",
+      "bytes": 5031,
+      "sha256": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a"
+    },
+    {
+      "path": "qa/evidence/01-dashboard.png",
+      "bytes": 96043,
+      "sha256": "ed6676cb93b839b1e335fc21e3872dd48578e416eb2737f540171485cb12c323"
+    },
+    {
+      "path": "qa/evidence/02-expert-passage-preview.png",
+      "bytes": 164566,
+      "sha256": "269e93ea10f46775c80e588d8162e45fd82cea75ec5aec0f53cab4b86de725b6"
+    },
+    {
+      "path": "qa/evidence/03-active-typing.png",
+      "bytes": 127919,
+      "sha256": "35a494c0a5c24245b292d85aca6abac860daeb35b8f77ff3397c0119b05e57ee"
+    },
+    {
+      "path": "qa/evidence/04-completed-result.png",
+      "bytes": 64307,
+      "sha256": "51af0bd9e73275753bce06a0048a531520579cbb33dbfb74c45ad60d98a31ecc"
+    },
+    {
+      "path": "qa/evidence/05-practice-history.png",
+      "bytes": 45265,
+      "sha256": "912206896e14462fd8639fe4fb3e9315202f500156131dd477b0b84c9738897c"
+    },
+    {
+      "path": "qa/generate-passage-inventory.mjs",
+      "bytes": 5544,
+      "sha256": "5bd38701d092c9f660998ea0b0e17dd59fb4a6342f95216fca5f331dda497071"
+    },
+    {
+      "path": "qa/metric-semantics.md",
+      "bytes": 3716,
+      "sha256": "1b042fc3c78648ac260fce858e30729d5739859bafd3e4851a8cdacd79e04693"
+    },
+    {
+      "path": "qa/passage-audit.md",
+      "bytes": 2748,
+      "sha256": "a07d4d715e9032a407ff83ed436fbfbf9ae93fb95f3a344302a00d7325581efb"
+    },
+    {
+      "path": "qa/passage-inventory.csv",
+      "bytes": 28021,
+      "sha256": "96a707d22a3debcd7f50baccbee04d6913986c991f4cf97208788dd8017c9873"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3272,
+      "sha256": "aa74c743eed65f9446883db474a10c1bd06eb533b1b15ea7ce63a438a73bc804"
+    },
+    {
+      "path": "src/App.css",
+      "bytes": 20994,
+      "sha256": "fc075dd4d93574996e925c4abf396c4e110890d92c70d0263b730d329d1d9b5b"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 31237,
+      "sha256": "a114cc0be938b2c4258c58204c8669d45f545ce048dc21ab28aa50c6700d4ae6"
+    },
+    {
+      "path": "src/assets/hero.png",
+      "bytes": 13057,
+      "sha256": "881ffbcaafc212e49addad08846a5b82761355fa20624253af3477ba33262c5c"
+    },
+    {
+      "path": "src/assets/react.svg",
+      "bytes": 4126,
+      "sha256": "35ef61ed53b323ae94a16a8ec659b3d0af3880698791133f23b084085ab1c2e5"
+    },
+    {
+      "path": "src/assets/vite.svg",
+      "bytes": 8709,
+      "sha256": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f"
+    },
+    {
+      "path": "src/data.test.ts",
+      "bytes": 5251,
+      "sha256": "4409b8855c017f0313ec0e05e1e270da00ab63af9e8f0b2688027397b648596c"
+    },
+    {
+      "path": "src/engine.test.ts",
+      "bytes": 6162,
+      "sha256": "0f3e23b130dd0cdd721c3022e758a07d46e69c5f31a2acfc37942bfab788ae25"
+    },
+    {
+      "path": "src/engine.ts",
+      "bytes": 5583,
+      "sha256": "988f1ab21f49f1bc46ae0927e8f15c7bf1fd754eac5ec85a3ccc7097cc9a4080"
+    },
+    {
+      "path": "src/index.css",
+      "bytes": 711,
+      "sha256": "e8b810f62b8ae088c266c8b83b1fd098123ab7652c5d0ce63a0b60d8d6252739"
+    },
+    {
+      "path": "src/main.tsx",
+      "bytes": 230,
+      "sha256": "6e9e5807fcbd48b75a96db5cbef36c996262196be42e6d4760dc86babbe61ad2"
+    },
+    {
+      "path": "src/passages.ts",
+      "bytes": 26536,
+      "sha256": "0cb4a385579ff122b07169f2aa82ee73c72c611e2b966a2108f444abfff9c461"
+    },
+    {
+      "path": "src/storage.ts",
+      "bytes": 6074,
+      "sha256": "5221014117489c00210712169c2789077183e995e46c7a18b4c376a9cb8f43af"
+    },
+    {
+      "path": "src/test-setup.ts",
+      "bytes": 30,
+      "sha256": "b49fd5d5843c0fc5362222331c9848c9bc0f56fbe08dccadc27b9c227b9875d9"
+    },
+    {
+      "path": "tsconfig.app.json",
+      "bytes": 675,
+      "sha256": "7fedb14fcb4c8a5c7f62eb835cb454b549b9b8552bfc6eca36c77e63897395d3"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 119,
+      "sha256": "770b4140bbb581e2dfd9ea9946ffc9c75a1d86ba7d2db5f77c83e37cbdf9d808"
+    },
+    {
+      "path": "tsconfig.node.json",
+      "bytes": 558,
+      "sha256": "d366cc0827139db39c61815f22491bbfda56c654354a42ad7795143d314e45e8"
+    },
+    {
+      "path": "vite.config.ts",
+      "bytes": 353,
+      "sha256": "546a813e1490f18ef3d191548521644d178d91881f5a3344dcafdff77dbeba72"
+    }
+  ]
+}

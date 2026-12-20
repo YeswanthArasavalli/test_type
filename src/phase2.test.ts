@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { buildExamIntervals, examBlockedInput, examBlockedKey, genericExamConfiguration, immutableExamSnapshot, validateExamConfiguration } from './exam';
+import { applyAnswerEdit, calculateMetrics, emptyTypingLedger } from './engine';
+import { analyzeWeaknesses, compareAccuracyAttempts, makeDrill, performanceChange, weightedIntervalWpm } from './training';
+
+describe('examination configuration and restrictions', () => {
+ it('clamps custom duration and word limit and snapshots configuration immutably', () => {
+  const config = validateExamConfiguration({ durationMinutes: 99, maxWords: 12.8, hiddenPassage: true });
+  expect(config.durationMinutes).toBe(30); expect(config.maxWords).toBe(12); expect(config.hiddenPassage).toBe(true);
+  const frozen = immutableExamSnapshot(config); expect(Object.isFrozen(frozen)).toBe(true); expect(Object.isFrozen(frozen)).toBe(true);
+ });
+ it('blocks disabled deletion, navigation, clipboard, and undo while leaving ordinary practice unrestricted', () => {
+  expect(examBlockedKey('Backspace', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('ArrowLeft', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('ArrowLeft', {}, { ...genericExamConfiguration, allowArrowNavigation: true })).toBe(false);
+  expect(examBlockedInput('insertFromPaste', genericExamConfiguration, false)).toBe(true);
+  expect(examBlockedInput('historyUndo', genericExamConfiguration, false)).toBe(true);
+ });
+});
+
+describe('training analysis', () => {
+ it('uses character opportunities and avoids character attribution after a length shift', () => {
+  const repeated = analyzeWeaknesses('aaaa aaaa aaaa aaaa', 'baaa baaa baaa baaa');
+  expect(repeated.some((x) => x.label === 'a' && x.opportunities === 16 && x.confidence === 'recurring')).toBe(true);
+  expect(analyzeWeaknesses('the quick brown fox', 'x the quick brown fox').filter((x) => x.kind === 'character')).toEqual([]);
+ });
+ it('uses a general drill without sufficient evidence and targets recurring weaknesses deterministically', () => {
+  expect(makeDrill([]).personalized).toBe(false);
+  const one = makeDrill([{ kind: 'character', label: 'q', errors: 2, opportunities: 14, rate: 14.3, confidence: 'recurring' }]);
+  expect(one.personalized).toBe(true); expect(one.text).toContain('q'); expect(one).toEqual(makeDrill([{ kind: 'character', label: 'q', errors: 2, opportunities: 14, rate: 14.3, confidence: 'recurring' }]));
+ });
+ it('retains corrected entry evidence and ranks a repeated error with opportunities as denominator', () => {
+  const target = 'aaaaaaaaaaaa'; const wrong = 'bbbbbbbbbbbb';
+  const ledger = applyAnswerEdit('', wrong, target, emptyTypingLedger);
+  const corrected = applyAnswerEdit(wrong, 'abbbbbbbbbbb', target, ledger, { start: 0, end: 1, inputType: 'insertText' });
+  const weakness = analyzeWeaknesses(target, 'abbbbbbbbbbb', 12, corrected).find((x) => x.label === 'a');
+  expect(weakness).toMatchObject({ errors: 12, opportunities: 13, corrected: 1, remaining: 11, confidence: 'recurring', enteredCharacters: ['b'] });
+  expect(calculateMetrics(target, 'abbbbbbbbbbb', 30, corrected).correctedMistakes).toBe(1);
+  expect(analyzeWeaknesses('the quick brown fox', 'x the quick brown fox', 12).filter((x) => x.kind === 'character')).toEqual([]);
+ });
+ it('compares repeated accuracy attempts in percentage points and marks incomplete attempts', () => {
+  const previous = { passageId:'p-51', netWpm:40, historicalAccuracy:94, accuracy:97, incorrectEntryEvents:8, correctedMistakes:3, uncorrectedMistakes:2, completion:80, reason:'manual-submission' };
+  const current = { ...previous, netWpm:42, historicalAccuracy:95.5, accuracy:98, incorrectEntryEvents:6, correctedMistakes:4, uncorrectedMistakes:1, completion:100, reason:'passage-complete' };
+  const comparison = compareAccuracyAttempts(previous,current)!;
+  expect(comparison.previousComplete).toBe(false); expect(comparison.currentComplete).toBe(true);
+  expect(comparison.rows.find((x) => x.label === 'Historical entry accuracy')).toMatchObject({ change:1.5, unit:'percentage points' });
+  expect(comparison.rows.find((x) => x.label === 'Net WPM')?.change).toBe(2);
+  expect(compareAccuracyAttempts(previous,{ ...current, passageId:'p-52' })).toBeNull();
+ });
+ it('calculates a partial final interval and weights total speed by duration', () => {
+  const samples = [
+   { elapsedSeconds: 1, ledger: { entryEvents: 5, correctEntryEvents: 5, incorrectEntryEvents: 0, unresolvedErrors: [] }, answerLength: 5, correct: 5 },
+   { elapsedSeconds: 60, ledger: { entryEvents: 305, correctEntryEvents: 300, incorrectEntryEvents: 5, unresolvedErrors: [true] }, answerLength: 300, correct: 299 },
+   { elapsedSeconds: 90, ledger: { entryEvents: 455, correctEntryEvents: 445, incorrectEntryEvents: 10, unresolvedErrors: [true, true] }, answerLength: 450, correct: 448 },
+  ];
+  const intervals = buildExamIntervals(samples, 90);
+  expect(intervals.map((i) => i.endSecond)).toEqual([60, 90]); expect(intervals[1]!.grossWpm).toBe(60);
+  expect(weightedIntervalWpm(intervals)).toBe(60.7); expect(performanceChange(intervals)).not.toBeNull();
+ });
+});

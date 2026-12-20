@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { applyAnswerEdit, calculateMetrics, compareAnswer, createTypingLedger, emptyTypingLedger, formatTime } from './engine';
+
+describe('typing comparison', () => {
+  it('matches spaces, punctuation, capitalization, and line breaks character by character', () => {
+    const result = compareAnswer('Case, test!\nNext.', 'Case, test!\nNext.');
+    expect(result.complete).toBe(true); expect(result.correct).toBe(17); expect(result.incorrect).toBe(0);
+    expect(compareAnswer('Case, test!', 'case, test!').incorrect).toBe(1);
+    expect(compareAnswer('a b.', 'a b.').correct).toBe(4);
+  });
+  it('reports wrong and extra characters, and keeps position at the target length', () => {
+    const result = compareAnswer('abc', 'axcd');
+    expect(result.correct).toBe(2); expect(result.incorrect).toBe(2); expect(result.position).toBe(3); expect(result.complete).toBe(false);
+  });
+  it('tracks historical entry events separately from current answer errors through deletion and correction', () => {
+    let ledger = applyAnswerEdit('', 'ax', 'abc', emptyTypingLedger);
+    expect(ledger).toMatchObject({ entryEvents: 2, correctEntryEvents: 1, incorrectEntryEvents: 1, unresolvedErrors: [false, true] });
+    ledger = applyAnswerEdit('ax', 'a', 'abc', ledger);
+    expect(ledger.incorrectEntryEvents).toBe(1); expect(ledger.unresolvedErrors.filter(Boolean)).toHaveLength(0);
+    ledger = applyAnswerEdit('a', 'ax', 'abc', ledger);
+    expect(ledger).toMatchObject({ entryEvents: 3, correctEntryEvents: 1, incorrectEntryEvents: 2, unresolvedErrors: [false, true] });
+    const result = calculateMetrics('abc', 'ax', 10, ledger);
+    expect(result.correctedMistakes).toBe(1); expect(result.uncorrectedMistakes).toBe(1);
+    expect(result.accuracy).toBe(50); expect(result.historicalAccuracy).toBeCloseTo(33.3);
+  });
+  it('preserves marks through multiple deletions and counts a corrected wrong edit without borrowing positional errors', () => {
+    let ledger = createTypingLedger('abcde', 'abxde');
+    ledger = applyAnswerEdit('abxde', 'abe', 'abcde', ledger); // remove two characters, including the wrong x
+    const result = calculateMetrics('abcde', 'abe', 60, ledger);
+    expect(result.incorrectEntryEvents).toBe(1); expect(result.uncorrectedMistakes).toBe(0);
+    expect(result.correctedMistakes).toBe(1); expect(result.incorrect).toBe(1);
+  });
+  it('does not record a deleted correct character as a mistake event', () => {
+    const ledger = applyAnswerEdit('ab', 'a', 'ab', createTypingLedger('ab', 'ab'));
+    const result = calculateMetrics('ab', 'a', 10, ledger);
+    expect(result.entryEvents).toBe(2); expect(result.correctEntryEvents).toBe(2); expect(result.incorrectEntryEvents).toBe(0);
+    expect(result.correctedMistakes).toBe(0); expect(result.uncorrectedMistakes).toBe(0);
+  });
+  it('counts extra characters as incorrect entry events and as final-answer errors', () => {
+    const ledger = createTypingLedger('abc', 'abcd');
+    const result = calculateMetrics('abc', 'abcd', 60, ledger);
+    expect(result.entryEvents).toBe(4); expect(result.correctEntryEvents).toBe(3); expect(result.incorrectEntryEvents).toBe(1);
+    expect(result.incorrect).toBe(1); expect(result.uncorrectedMistakes).toBe(1); expect(result.accuracy).toBe(75);
+  });
+  it('separates a shifted positional error from a wrong entry event during a middle edit', () => {
+    let ledger = createTypingLedger('abc', 'ab');
+    ledger = applyAnswerEdit('ab', 'axb', 'abc', ledger);
+    expect(ledger.incorrectEntryEvents).toBe(1);
+    expect(calculateMetrics('abc', 'axb', 10, ledger).incorrect).toBe(2);
+    ledger = applyAnswerEdit('axb', 'abb', 'abc', ledger);
+    const result = calculateMetrics('abc', 'abb', 10, ledger);
+    expect(result.correctedMistakes).toBe(1); expect(result.uncorrectedMistakes).toBe(0);
+    expect(result.incorrect).toBe(1); expect(result.incorrectEntryEvents).toBe(1);
+  });
+  it('uses the edit selection to preserve the correct mistake when repeated letters are deleted', () => {
+    const target = 'aba'; const before = 'aaa';
+    const ledger = createTypingLedger(target, before); // the middle a is an incorrect entry event
+    const after = 'aa';
+    const edited = applyAnswerEdit(before, after, target, ledger, { start: 0, end: 1, inputType: 'deleteByCut' });
+    const result = calculateMetrics(target, after, 10, edited);
+    expect(result.correctedMistakes).toBe(0); expect(result.uncorrectedMistakes).toBe(1);
+    expect(result.incorrect).toBe(1);
+  });
+  it('calculates gross/net WPM with five-character words and corrected mistakes separately', () => {
+    const ledger = createTypingLedger('abcdefghij', 'abcdefghijkl');
+    ledger.unresolvedErrors = [];
+    const result = calculateMetrics('abcdefghij', 'abcdefghij', 60, { ...ledger, entryEvents: 12, correctEntryEvents: 10, incorrectEntryEvents: 2 });
+    expect(result.grossWpm).toBe(2.4); expect(result.netWpm).toBe(2.4); expect(result.accuracy).toBe(100);
+    expect(result.correctedMistakes).toBe(2); expect(result.uncorrectedMistakes).toBe(0); expect(result.completion).toBe(100);
+  });
+  it('calculates current-answer accuracy, error percentage, words, and never negative net speed', () => {
+    const result = calculateMetrics('abcdefghij', 'abcxef', 60);
+    expect(result.grossWpm).toBeCloseTo(1.2); expect(result.correct).toBe(5); expect(result.incorrect).toBe(1);
+    expect(result.accuracy).toBeCloseTo(83.3); expect(result.errorPercentage).toBeCloseTo(16.7); expect(result.wordsTyped).toBe(1);
+    expect(calculateMetrics('abc', 'xxx', 10).netWpm).toBe(0);
+  });
+  it('handles zero-input and zero-duration safely without counting untyped target characters', () => {
+    const result = calculateMetrics('a long passage', '', 0);
+    expect(result.entered).toBe(0); expect(result.correct).toBe(0); expect(result.accuracy).toBe(0); expect(result.historicalAccuracy).toBe(0);
+    expect(result.grossWpm).toBe(0); expect(result.netWpm).toBe(0); expect(result.completion).toBe(0);
+  });
+  it('formats timers without negative values', () => { expect(formatTime(65)).toBe('01:05'); expect(formatTime(-4)).toBe('00:00'); });
+});
