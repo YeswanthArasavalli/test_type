@@ -192,4 +192,14 @@ describe('Phase 5F alignment-aware event scoring', () => {
     console.info('Phase 5F alignment timings',JSON.stringify(timings));
     expect(timings.every((x)=>Number.isFinite(x.elapsedMs)&&x.elapsedMs<2_000)).toBe(true);
   });
+
+  it('keeps the 120,000-character exact-prefix regression responsive', () => {
+    const expected=('The Court received and reviewed the verified record. ').repeat(2_400);
+    const typed=expected.slice(0,60_000);
+    expect(expected.length).toBeGreaterThan(120_000);
+    const start=performance.now(); const result=analyzeMistakes(expected,typed); const elapsed=performance.now()-start;
+    console.info('Phase 5G 120k prefix timing',JSON.stringify({expectedCharacters:expected.length,typedCharacters:typed.length,elapsedMs:Number(elapsed.toFixed(2))}));
+    expect(result.characters).toHaveLength(0); expect(result.omittedWords).toBe(0); expect(result.extraWords).toBe(0);
+    expect(elapsed).toBeLessThan(5_000);
+  });
 });

@@ -12,7 +12,7 @@ export type Metrics = {
 export type EntryCategory = 'character' | 'capitalization' | 'punctuation' | 'space' | 'number' | 'extra';
 export type CharacterOpportunity = { expected: string; category: EntryCategory; opportunities: number };
 export type ErrorObservation = { expected: string; entered: string; category: EntryCategory; incorrectEvents: number; correctedEvents: number; remaining: number };
-export type TypingEvent = { id: number; expected: string; entered: string; incorrect: boolean; invalid: boolean; active: boolean; corrected: boolean; provisional?:boolean; observed?:boolean };
+export type TypingEvent = { id: number; expected: string; entered: string; incorrect: boolean; invalid: boolean; active: boolean; corrected: boolean; provisional?:boolean; observed?:boolean; expectedIndex?:number };
 export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[]; editing?: { backspaceActions: number; deleteActions: number; deletedCharacters: number; selectionReplacements: number }; events?: TypingEvent[]; currentEventIds?: number[]; nextEventId?: number };
 export type TextEdit = { start: number; end: number; inputType: string };
 export const emptyTypingLedger: TypingLedger = { entryEvents: 0, correctEntryEvents: 0, incorrectEntryEvents: 0, unresolvedErrors: [], characterOpportunities: [], errorObservations: [] };
@@ -47,12 +47,12 @@ export function compareAnswer(target: string, answer: string, optimal=false) {
 
 function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[], optimal=false) {
   const { window, operations } = optimal ? alignAttempt(target, answer) : alignAttemptFast(target, answer);
-  const mapping: Array<{ expected: string; incorrect: boolean; invalid: boolean; provisional:boolean }> = Array.from({ length: [...answer].length }, () => ({ expected: '', incorrect: true, invalid: false, provisional:false }));
+  const mapping: Array<{ expected: string; incorrect: boolean; invalid: boolean; provisional:boolean; expectedIndex?:number }> = Array.from({ length: [...answer].length }, () => ({ expected: '', incorrect: true, invalid: false, provisional:false }));
   for (const op of operations) {
-    if (op.kind === 'same') mapping[op.typedIndex] = { expected: window[op.expectedIndex] ?? '', incorrect: false, invalid: false, provisional:false };
+    if (op.kind === 'same') mapping[op.typedIndex] = { expected: window[op.expectedIndex] ?? '', expectedIndex:op.expectedIndex, incorrect: false, invalid: false, provisional:false };
     else if (op.kind === 'substitution') {
       const expected = window[op.expectedIndex] ?? ''; const entered = [...answer][op.typedIndex] ?? '';
-      mapping[op.typedIndex] = { expected, incorrect: true, invalid: /\p{L}/u.test(expected) && !/\p{L}/u.test(entered), provisional:op.typedIndex === [...answer].length-1 && [...answer].length < [...target].length };
+      mapping[op.typedIndex] = { expected, expectedIndex:op.expectedIndex, incorrect: true, invalid: /\p{L}/u.test(expected) && !/\p{L}/u.test(entered) && !/\s/u.test(entered), provisional:op.typedIndex === [...answer].length-1 && [...answer].length < [...target].length };
     }
   }
   for (let i = 0; i < ids.length; i++) {
@@ -62,7 +62,7 @@ function classifyCurrent(target: string, answer: string, ids: number[], events: 
       // event is anchored, it is immutable historical evidence; later cursor
       // shifts cannot turn correct entries into false mistakes.
       const mayReconcile=!event.observed || Boolean(event.provisional);
-      if(mayReconcile)Object.assign(event,{expected:current.expected,entered:[...answer][i]??'',incorrect:current.incorrect,invalid:current.invalid,provisional:current.provisional,observed:true,active:true});
+      if(mayReconcile)Object.assign(event,{expected:current.expected,entered:[...answer][i]??'',incorrect:current.incorrect,invalid:current.invalid && !/\s/u.test([...answer][i]??''),provisional:current.provisional,observed:true,active:true,expectedIndex:current.expectedIndex});
       else event.active=true;
     }
   }
@@ -115,6 +115,24 @@ export function applyAnswerEdit(previous: string, next: string, target: string, 
   const insertedIds = inserted.map(() => { const id = nextEventId++; events.push({ id, expected: '', entered: '', incorrect: false, invalid: false, active: true, corrected: false }); return id; });
   currentIds = [...currentIds.slice(0, start), ...insertedIds, ...currentIds.slice(end)];
   const marks = classifyCurrent(target, next, currentIds, events);
+  if (edit && insertedIds.length && inserted.some((char) => /\s/u.test(char))) {
+    // Spaces can align interchangeably when a user adds one beside an already
+    // correct boundary. Preserve the new physical space against the cursor's
+    // reference position so it cannot borrow the identity of the old space.
+    const prior = alignAttemptFast(target, previous).operations;
+    let expectedCursor = 0;
+    for (const op of prior) if (op.typedIndex < start && op.kind !== 'extra') expectedCursor = Math.max(expectedCursor, op.expectedIndex + 1);
+    for (let offset = 0; offset < insertedIds.length; offset++) {
+      const event = events.find((item) => item.id === insertedIds[offset]); if (!event) continue;
+      const entered = inserted[offset] ?? ''; if (!/\s/u.test(entered)) continue;
+      const expectedIndex = expectedCursor + offset;
+      const want = expected[expectedIndex] ?? '';
+      if (entered === want) continue;
+      event.expected = want; event.entered = entered; event.expectedIndex = expectedIndex < expected.length ? expectedIndex : undefined;
+      event.incorrect = true; event.invalid = false;
+      event.provisional = false; event.observed = true; event.active = true;
+    }
+  }
   const characterOpportunities = [...(ledger.characterOpportunities ?? [])];
   for (const id of insertedIds) { const want = events.find((item) => item.id === id)?.expected; if (!want) continue; const existing = characterOpportunities.find((item) => item.expected === want); if (existing) existing.opportunities++; else characterOpportunities.push({ expected: want, category: entryCategory(want), opportunities: 1 }); }
   const errors = events.filter((x) => x.incorrect);
