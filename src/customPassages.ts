@@ -9,7 +9,7 @@ export function validateCustomPassage(input: { title:string; category:string; di
  if(text.length<25)throw new Error('Passage must contain at least 25 characters.');
  if(text.length>100_000)throw new Error('Passage is too large. Keep custom passages under 100,000 characters.');
  if(!['Intermediate','Advanced','Expert'].includes(input.difficulty))throw new Error('Choose a supported difficulty.');
- return {title,category,text,difficulty:input.difficulty as CustomPassage['difficulty'],origin:input.origin??'custom'};
+ return {title,category,text,difficulty:input.difficulty as CustomPassage['difficulty'],origin:input.origin ?? 'custom'};
 }
 export function passageLengthStats(text:string){return {characters:Array.from(text.normalize('NFC').replace(/\r\n?/gu,'\n')).length,actualWords:actualWordCount(text),standardizedWords:standardizedWordCount(text)};}
 export function chooseRandomPassage(candidates:PassageSource[],recentIds:string[],random:()=>number=Math.random){

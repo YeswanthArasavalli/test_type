@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeMistakes } from './errorAnalysis';
+
+describe('deterministic mistake alignment', () => {
+  it('localizes an omitted character without cascading later characters', () => {
+    const result = analyzeMistakes('The court received the record.', 'The court recived the record.');
+    expect(result.characters.filter((x) => x.type === 'missing')).toHaveLength(1);
+    expect(result.characters.filter((x) => x.type === 'substitution')).toHaveLength(0);
+    expect(result.words.filter((x) => x.type === 'substitution').map((x) => x.expected)).toEqual(['received']);
+  });
+  it('distinguishes extra and omitted words and leaves unattempted text out of errors', () => {
+    const result = analyzeMistakes('Court staff shall verify every entry today.', 'Court staff verify every entry');
+    expect(result.words.some((x) => x.expected === 'shall' && x.type === 'missing')).toBe(true);
+    expect(result.unattemptedCharacters).toBeGreaterThan(0);
+    expect(result.words.some((x) => x.expected === 'today.' && x.type === 'missing')).toBe(false);
+  });
+  it('recognizes transpositions, capitalization and punctuation', () => {
+    const result = analyzeMistakes('Order, No. 12', 'order; No. 21');
+    expect(result.characters.some((x) => x.type === 'transposition')).toBe(true);
+    expect(result.characters.some((x) => x.type === 'capitalization')).toBe(true);
+    expect(result.characters.some((x) => x.type === 'punctuation')).toBe(true);
+  });
+  it('classifies missing and extra letters without charging untouched suffixes', () => {
+    const missing = analyzeMistakes('court', 'cort');
+    expect(missing.characters).toContainEqual(expect.objectContaining({ expected:'u', typed:'', type:'missing' }));
+    const extra = analyzeMistakes('court', 'couurt');
+    expect(extra.characters).toContainEqual(expect.objectContaining({ expected:'', typed:'u', type:'extra' }));
+    const partial = analyzeMistakes('one two three', 'one');
+    expect(partial.words).toHaveLength(0);
+    expect(partial.unattemptedCharacters).toBeGreaterThan(0);
+  });
+  it('aligns omitted, extra, and repeated words within attempted text', () => {
+    const omitted = analyzeMistakes('one two three', 'one three');
+    expect(omitted.words).toContainEqual(expect.objectContaining({ expected:'two', type:'missing' }));
+    const extra = analyzeMistakes('one two three', 'one extra two three');
+    expect(extra.words).toContainEqual(expect.objectContaining({ expected:'', typed:'extra', type:'extra' }));
+    const repeated = analyzeMistakes('file file signed', 'file signed');
+    expect(repeated.words).toContainEqual(expect.objectContaining({ expected:'file', type:'missing' }));
+  });
+  it('classifies whitespace and number differences', () => {
+    const newline = analyzeMistakes('first\nsecond', 'first second');
+    expect(newline.characters.some((x) => x.type === 'space')).toBe(true);
+    const number = analyzeMistakes('Ref 42/2026', 'Ref 42/2028');
+    expect(number.characters).toContainEqual(expect.objectContaining({ expected:'6', typed:'8', type:'number' }));
+  });
+  it('keeps alignment work bounded for a long passage with a local omission', () => {
+    const expected = ('record entry reference and verified case. ').repeat(3000);
+    const typed = expected.slice(0, 3500) + expected.slice(3501);
+    const result = analyzeMistakes(expected, typed);
+    expect(result.characters.filter((x) => x.type === 'missing')).toHaveLength(1);
+    expect(result.characters.filter((x) => x.type === 'substitution')).toHaveLength(0);
+  });
+  it('terminates when a submitted answer is much shorter than its passage', () => {
+    const result = analyzeMistakes(('verified court record and official order. ').repeat(50), 'abcde');
+    expect(result.attemptedCharacters).toBe(5);
+    expect(result.unattemptedCharacters).toBeGreaterThan(1000);
+    expect(result.characters.filter((x) => x.type === 'substitution')).toHaveLength(5);
+  });
+});

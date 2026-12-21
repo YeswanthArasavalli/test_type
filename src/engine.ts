@@ -5,13 +5,24 @@ export type Metrics = {
   entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number;
   historicalAccuracy: number; uncorrectedMistakes: number;
   completion: number; activeSeconds: number;
+  backspaceActions?: number; deleteActions?: number; deletedCharacters?: number; selectionReplacements?: number;
 };
 export type EntryCategory = 'character' | 'capitalization' | 'punctuation' | 'space' | 'number' | 'extra';
 export type CharacterOpportunity = { expected: string; category: EntryCategory; opportunities: number };
 export type ErrorObservation = { expected: string; entered: string; category: EntryCategory; incorrectEvents: number; correctedEvents: number; remaining: number };
-export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[] };
+export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[]; editing?: { backspaceActions: number; deleteActions: number; deletedCharacters: number; selectionReplacements: number } };
 export type TextEdit = { start: number; end: number; inputType: string };
 export const emptyTypingLedger: TypingLedger = { entryEvents: 0, correctEntryEvents: 0, incorrectEntryEvents: 0, unresolvedErrors: [], characterOpportunities: [], errorObservations: [] };
+const targetCharacterCache = new Map<string, string[]>();
+function targetCharacters(target: string) {
+  let characters = targetCharacterCache.get(target);
+  if (!characters) {
+    characters = [...target];
+    if (targetCharacterCache.size >= 400) targetCharacterCache.delete(targetCharacterCache.keys().next().value!);
+    targetCharacterCache.set(target, characters);
+  }
+  return characters;
+}
 
 function entryCategory(expected: string): EntryCategory {
   if (expected === ' ') return 'space';
@@ -23,7 +34,7 @@ function entryCategory(expected: string): EntryCategory {
 
 export function compareAnswer(target: string, answer: string) {
   const typed = [...answer];
-  const expected = [...target];
+  const expected = targetCharacters(target);
   let current = 0;
   while (current < typed.length && current < expected.length && typed[current] === expected[current]) current++;
   const correct = typed.reduce((sum, char, i) => sum + (char === expected[i] ? 1 : 0), 0);
@@ -33,7 +44,7 @@ export function compareAnswer(target: string, answer: string) {
 
 /** Preserves error marks for untouched text and records each inserted/replaced character event. */
 export function applyAnswerEdit(previous: string, next: string, target: string, ledger: TypingLedger, edit?: TextEdit): TypingLedger {
-  const before = [...previous]; const after = [...next]; const expected = [...target];
+  const before = [...previous]; const after = [...next]; const expected = targetCharacters(target);
   let start = -1; let end = -1; let inserted: string[] = [];
   if (edit) {
     start = Math.min(before.length, Math.max(0, edit.start)); end = Math.min(before.length, Math.max(start, edit.end));
@@ -75,6 +86,7 @@ export function applyAnswerEdit(previous: string, next: string, target: string, 
     unresolvedErrors: [...oldMarks.slice(0, start), ...insertedMarks, ...keptSuffix],
     characterOpportunities,
     errorObservations,
+    editing: { backspaceActions: (ledger.editing?.backspaceActions ?? 0) + (edit?.inputType === 'deleteContentBackward' || edit?.inputType === 'deleteWordBackward' ? 1 : 0), deleteActions: (ledger.editing?.deleteActions ?? 0) + (edit?.inputType === 'deleteContentForward' || edit?.inputType === 'deleteWordForward' ? 1 : 0), deletedCharacters: (ledger.editing?.deletedCharacters ?? 0) + (edit?.inputType?.startsWith('delete') ? Math.max(0, end - start) : 0), selectionReplacements: (ledger.editing?.selectionReplacements ?? 0) + (edit && edit.end > edit.start && inserted.length ? 1 : 0) },
   };
 }
 
@@ -100,6 +112,10 @@ export function calculateMetrics(target: string, answer: string, seconds: number
     errorPercentage: entered ? Math.round(incorrect / entered * 1000) / 10 : 0,
     wordsTyped: Math.floor(entered / 5), completion: target.length ? Math.min(100, Math.round(correct / target.length * 100)) : 100,
     activeSeconds: Math.max(0, Math.floor(seconds)),
+    backspaceActions: ledger.editing?.backspaceActions ?? 0,
+    deleteActions: ledger.editing?.deleteActions ?? 0,
+    deletedCharacters: ledger.editing?.deletedCharacters ?? 0,
+    selectionReplacements: ledger.editing?.selectionReplacements ?? 0,
   };
 }
 

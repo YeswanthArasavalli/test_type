@@ -1,12 +1,16 @@
 import type { Metrics, TypingLedger } from './engine';
+import type { FeedbackSettings } from './storage';
+import { noPenaltyProfile, type ScoringProfile } from './scoring';
 
 export type ExamConfiguration = {
   version: 1; label: string; durationMinutes: number; maxWords: number | null;
   presentation: 'on-screen' | 'printed'; hiddenPassage: boolean;
-  allowBackspace: boolean; allowDelete: boolean; allowArrowNavigation: boolean; allowHomeEnd: boolean;
+  allowBackspace: boolean; allowDelete: boolean; allowArrowNavigation: boolean; allowHomeEnd: boolean; allowCapsLock: boolean; allowTab: boolean;
   allowSelection: boolean; allowMouseCaret: boolean; allowClipboard: boolean; allowShortcuts: boolean;
   allowPause: boolean; showLiveMetrics: boolean; showCharacterHighlighting: boolean; showTimer: boolean;
   includeMock: boolean; allowEarlySubmission: boolean; passageCompletion: 'finish' | 'continue-until-expiry';
+  preset: 'guided' | 'blind' | 'printed' | 'custom'; feedback: FeedbackSettings; scoringProfile: ScoringProfile;
+  interruptionEnabled: boolean; interruptionDurationSeconds: 15 | 30 | 45 | 60; interruptionTiming: 'fixed' | 'random'; interruptionCount: 1 | 2 | 3;
 };
 export type ExamCompletionReason = 'timer-expired' | 'passage-complete' | 'word-limit' | 'early-submission' | 'interrupted';
 export type ExamInterval = { startSecond: number; endSecond: number; entryEvents: number; correctEvents: number; incorrectEvents: number; correctionEvents: number; errorEventsPerMinute: number; accuracy: number; grossWpm: number; netWpm: number };
@@ -20,10 +24,12 @@ export type ExamResult = {
 export const genericExamConfiguration: ExamConfiguration = {
   version: 1, label: 'Generic practice simulation', durationMinutes: 10, maxWords: null,
   presentation: 'on-screen', hiddenPassage: false,
-  allowBackspace: false, allowDelete: false, allowArrowNavigation: false, allowHomeEnd: false,
+  allowBackspace: false, allowDelete: false, allowArrowNavigation: false, allowHomeEnd: false, allowCapsLock: false, allowTab: false,
   allowSelection: false, allowMouseCaret: false, allowClipboard: false, allowShortcuts: false,
   allowPause: false, showLiveMetrics: false, showCharacterHighlighting: false, showTimer: true,
   includeMock: false, allowEarlySubmission: true, passageCompletion: 'finish',
+  preset: 'guided', feedback: { correctHighlight: true, incorrectHighlight: true, currentCharacterHighlight: true, currentWordHighlight: true, completedTextHighlight: true, referenceFollowing: true, liveWpm: true, liveAccuracy: true, liveErrorCount: true, timer: true }, scoringProfile: noPenaltyProfile,
+  interruptionEnabled: false, interruptionDurationSeconds: 30, interruptionTiming: 'fixed', interruptionCount: 1,
 };
 
 export function validateExamConfiguration(raw: Partial<ExamConfiguration>): ExamConfiguration {
@@ -38,11 +44,19 @@ export function validateExamConfiguration(raw: Partial<ExamConfiguration>): Exam
     presentation: raw.presentation === 'printed' ? 'printed' : 'on-screen',
     hiddenPassage: Boolean(raw.hiddenPassage),
     passageCompletion: raw.passageCompletion === 'continue-until-expiry' ? 'continue-until-expiry' : 'finish',
+    preset: ['guided','blind','printed','custom'].includes(raw.preset ?? '') ? raw.preset! : genericExamConfiguration.preset,
+    feedback: { ...genericExamConfiguration.feedback, ...(raw.feedback ?? {}) },
+    scoringProfile: raw.scoringProfile ? { ...noPenaltyProfile, ...raw.scoringProfile } : noPenaltyProfile,
+    interruptionEnabled: Boolean(raw.interruptionEnabled),
+    interruptionDurationSeconds: [15,30,45,60].includes(raw.interruptionDurationSeconds ?? 0) ? raw.interruptionDurationSeconds! : 30,
+    interruptionTiming: raw.interruptionTiming === 'random' ? 'random' : 'fixed',
+    interruptionCount: [1,2,3].includes(raw.interruptionCount ?? 0) ? raw.interruptionCount! : 1,
   };
 }
 
 export function immutableExamSnapshot(config: ExamConfiguration): Readonly<ExamConfiguration> {
-  return Object.freeze({ ...validateExamConfiguration(config) });
+  const normalized = validateExamConfiguration(config);
+  return Object.freeze({ ...normalized, scoringProfile: Object.freeze({ ...normalized.scoringProfile }) });
 }
 
 export function examBlockedKey(key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }, config: ExamConfiguration): boolean {
@@ -51,7 +65,10 @@ export function examBlockedKey(key: string, modifiers: { ctrlKey?: boolean; meta
   if (!config.allowDelete && key === 'Delete') return true;
   if (!config.allowArrowNavigation && key.startsWith('Arrow')) return true;
   if (!config.allowHomeEnd && (key === 'Home' || key === 'End')) return true;
+  if (!config.allowCapsLock && key === 'CapsLock') return true;
+  if (!config.allowTab && key === 'Tab') return true;
   const command = Boolean(modifiers.ctrlKey || modifiers.metaKey);
+  if (command && !config.allowClipboard && ['a','c','v','x','insert'].includes(lower)) return true;
   if (command && !config.allowShortcuts && ['a','c','v','x','z','y','insert','home','end','arrowleft','arrowright','arrowup','arrowdown'].includes(lower)) return true;
   return false;
 }
