@@ -42,7 +42,9 @@ export function validateExamConfiguration(raw: Partial<ExamConfiguration>): Exam
     durationMinutes: Number.isFinite(duration) ? Math.min(30, Math.max(1, Math.round(duration))) : genericExamConfiguration.durationMinutes,
     maxWords: maxWords !== null && Number.isFinite(maxWords) ? Math.min(5000, Math.max(1, Math.floor(maxWords))) : null,
     presentation: raw.presentation === 'printed' ? 'printed' : 'on-screen',
-    hiddenPassage: Boolean(raw.hiddenPassage),
+    // Printed reference is an invariant, not an optional feedback preference.
+    // The setup stage remains visible so candidates can inspect or print it.
+    hiddenPassage: raw.presentation === 'printed' || Boolean(raw.hiddenPassage),
     passageCompletion: raw.passageCompletion === 'continue-until-expiry' ? 'continue-until-expiry' : 'finish',
     preset: ['guided','blind','printed','custom'].includes(raw.preset ?? '') ? raw.preset! : genericExamConfiguration.preset,
     feedback: { ...genericExamConfiguration.feedback, ...(raw.feedback ?? {}) },

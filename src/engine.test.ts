@@ -8,6 +8,11 @@ describe('typing comparison', () => {
     expect(compareAnswer('Case, test!', 'case, test!').incorrect).toBe(1);
     expect(compareAnswer('a b.', 'a b.').correct).toBe(4);
   });
+  it('treats required leading and repeated whitespace as correct when it matches the reference', () => {
+    const target='  The  Court  received the record.';
+    const result=compareAnswer(target,target,true);
+    expect(result.complete).toBe(true); expect(result.incorrect).toBe(0); expect(result.correct).toBe([...target].length);
+  });
   it('reports wrong and extra characters, and keeps position at the target length', () => {
     const result = compareAnswer('abc', 'axcd');
     expect(result.correct).toBe(2); expect(result.incorrect).toBe(2); expect(result.position).toBe(3); expect(result.complete).toBe(false);

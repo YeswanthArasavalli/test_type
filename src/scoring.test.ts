@@ -56,6 +56,7 @@ describe('practice scoring profiles', () => {
       { expected: 'a', entered: '#', incorrectEvents: 2 },
       { expected: 'A', entered: 'a', incorrectEvents: 1 },
       { expected: ',', entered: ';', incorrectEvents: 1 },
+      { expected: 'a', entered: ' ', incorrectEvents: 3 },
     ])).toBe(2);
     const result = scorePractice(evidence({ incorrectEntryEvents: 5, invalidInputEvents: 2, correctedMistakes: 3, backspaceActions: 1 }), standardProfile);
     expect(result.typingMistakeEvents).toBe(3);

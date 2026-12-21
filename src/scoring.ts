@@ -26,7 +26,7 @@ export const extremeProfile: ScoringProfile = { ...standardProfile, id: 'extreme
 export type ScoreEvidence = { attemptedCharacters: number; referenceCharacters?: number; incorrectCharacterErrors: number; incorrectWordErrors: number; incorrectEntryEvents?: number; invalidInputEvents?: number; invalidKeyActions?: number; correctedMistakes: number; backspaceActions: number; deletedCharacters: number; omittedWords: number; extraWords: number };
 export type ScoreResult = { scoreAvailable?: boolean; performanceEligible?: boolean; grossScore: number; characterErrorDeduction: number; wordErrorDeduction: number; typingMistakeDeduction: number; invalidKeyDeduction: number; invalidInputEvents?: number; invalidKeyActions?: number; typingMistakeEvents?: number; correctionDeduction: number; backspaceDeduction: number; deletedCharacterDeduction: number; omittedWordDeduction: number; extraWordDeduction: number; totalDeductions: number; finalScore: number; maximumMarks: number; scorePercentage: number; formula: string };
 export function countInvalidInputEvents(observations: ReadonlyArray<{ expected: string; entered: string; incorrectEvents: number }>) {
-  return observations.filter((x) => /\p{L}/u.test(x.expected) && !/\p{L}/u.test(x.entered)).reduce((sum, x) => sum + clampCount(x.incorrectEvents), 0);
+  return observations.filter((x) => /\p{L}/u.test(x.expected) && !/\p{L}/u.test(x.entered) && !/\s/u.test(x.entered)).reduce((sum, x) => sum + clampCount(x.incorrectEvents), 0);
 }
 const clampCount = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
 export function normalizeScoringProfile(value: Partial<ScoringProfile>): ScoringProfile {
