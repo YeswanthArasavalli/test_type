@@ -1,0 +1,184 @@
+{
+  "productionURL": "https://typing-trainer-blush.vercel.app/",
+  "browser": "Chromium 161.0.8219.4",
+  "startedAt": "2026-12-21T13:59:39.163Z",
+  "gates": {
+    "A16": {
+      "status": "Pass",
+      "completedAt": "2026-12-21T13:37:42.732Z",
+      "expected": "One interrupted endurance record preserving typed text and showing active, measured paused, and active+paused durations after reload; second reload must not duplicate it.",
+      "actual": {
+        "initialHistoryRows": 0,
+        "inputMatchedBeforeReload": true,
+        "expectedAnswer": "The Court, on 12 May, received two records.",
+        "liveAnswer": "The Court, on 12 May, received two records.",
+        "firstActiveMilliseconds": 1506,
+        "secondActiveMilliseconds": 1570,
+        "measuredPauseMilliseconds": 12280,
+        "recoveryNotice": "An interrupted session was recovered from its saved draft.",
+        "rowText": "Reasoned Decision Â· View saved details\n12/21/2026, 7:07:40 PM\nEndurance practice Ã‚Â· Interrupted\n22.5\n17.1%\ninterrupted-after-reload-or-browser-close",
+        "rowCountAfterRecovery": 1,
+        "rowCountAfterRepeatReload": 1,
+        "detailActiveSeconds": 3,
+        "detailPausedSeconds": 12.284,
+        "detailTotalSeconds": 15.284,
+        "activeMatchesStorage": true,
+        "pausedMatchesMeasurement": true,
+        "totalMatchesComponents": true,
+        "records": [
+          {
+            "id": "9a9e0f56-9522-4846-a059-631fb2ccb177",
+            "status": "interrupted",
+            "reason": "interrupted-after-reload-or-browser-close",
+            "answer": "The Court, on 12 May, received two records.",
+            "activeSeconds": 3,
+            "pausedSeconds": 12.284,
+            "finishedAt": "2026-12-21T13:37:40.729Z"
+          }
+        ]
+      },
+      "screenshots": [
+        "A16-endurance-setup.png",
+        "A16-endurance-active.png",
+        "A16-endurance-paused.png",
+        "A16-endurance-before-reload.png",
+        "A16-endurance-recovered-details.png"
+      ],
+      "responseStatus": 200,
+      "server": "Vercel"
+    },
+    "A17": {
+      "status": "Pass",
+      "completedAt": "2026-12-21T13:38:15.043Z",
+      "expected": "Exact first 876 characters of the 3,209-character built-in reference; score 100/100, 100% accuracy, about 27% completion, zero character/word differences and no suffix deductions.",
+      "actual": {
+        "referenceCharacters": 3209,
+        "typedCharacters": 876,
+        "exactPrefixMatch": true,
+        "typingMilliseconds": 8988,
+        "displayedScore": "Final score\n100.00 / 100\nScore percentage\n100%\nBackspace actions\n0\nDele",
+        "score100": true,
+        "accuracy100": true,
+        "completionPercent": 27,
+        "completionNearExpected": true,
+        "displayedResults": "Gross WPM\n1129.1\nNet WPM\n1129.1\nHistorical entry accuracy\n100%\nFinal-answer accuracy\n100%\nEntry events\n876\nCorrect entry events\n876\nIncorrect entry events\n0\nCorrected mistakes\n0\nUncorrected mistakes\n0\nCompletion\n27%\nTarget speed\nMet\nTarget accuracy\nMet",
+        "characterDifferenceRows": 0,
+        "wordDifferenceRows": 0,
+        "resultText": "Practice score Ã‚Â· Custom practice profile\n\n100 âˆ’ (0 Backspace actions Ã— 0) âˆ’ (0 typing mistakes Ã— 0) âˆ’ (0 invalid key actions Ã— 0); additional deductions: 0 corrected Ã— 0, 0 deleted characters Ã— 0, 0 omitted words Ã— 1, 0 extra words Ã— 1; floor 0\n\nGross score\n100\nTotal deductions\n0.00\nFinal score\n100.00 / 100\nScore percentage\n100%\nBackspace actions\n0\nDelete actions\n0\nDeleted characters\n0\nSelection replacements\n0\nSimulated interruptions\n0\nInterruption time lost\n0s\nMaximum marks\n100\nBackspace actions count and deduction\n0 / 0.00\nOrdinary typing mistakes count and deduction\n0 / 0.00\nInvalid input and key events count and deduction\n0 / 0.00\nCorrected / uncorrected mistakes\n0 / 0\nIncorrect words / characters (final answer)\n0 / 0\n\nEntry-event scoring includes final aligned character differences, including inserted or missing whitespace. Each extra word includes its inserted separator when present. Corrected historical entry errors remain charged once; shifted alignment positions do not create extra entry charges.\n\nAttempt size meets the practice reporting threshold. Speed, accuracy, completion and target achievement are reported separately above.\n\nDetailed mistake analysis\n\nUnattempted passage text is not counted as an omission after timer expiry. Transpositions are identified only when adjacent character or word swaps align unambiguously.\n\nError category \nAll categories\nExpected\tTyped\tDifference\tFrequency\nWord differences\nExpected spelling\tTyped spelling\tError type\n\nRepeated word evidence and character weakness evidence are available in the session analysis. Key action counts use non-repeating keydown events observed in this page. Holding a key counts once; repeat events are ignored. Browser, operating-system, assistive-input, and alternate input-method actions that do not produce an observable keydown cannot be counted reliably. A wrong symbol in place of an expected letter is charged once as invalid input. Backspace is a separate event; blocked Backspace is not also counted as an invalid-key event.",
+        "storedRecordId": "fb1658b2-9a78-4318-9753-00777f6523c1",
+        "storedScore": {
+          "scoreAvailable": true,
+          "performanceEligible": true,
+          "grossScore": 100,
+          "characterErrorDeduction": 0,
+          "wordErrorDeduction": 0,
+          "typingMistakeDeduction": 0,
+          "invalidKeyDeduction": 0,
+          "invalidInputEvents": 0,
+          "invalidKeyActions": 0,
+          "typingMistakeEvents": 0,
+          "correctionDeduction": 0,
+          "backspaceDeduction": 0,
+          "deletedCharacterDeduction": 0,
+          "omittedWordDeduction": 0,
+          "extraWordDeduction": 0,
+          "totalDeductions": 0,
+          "finalScore": 100,
+          "maximumMarks": 100,
+          "scorePercentage": 100,
+          "formula": "100 âˆ’ (0 Backspace actions Ã— 0) âˆ’ (0 typing mistakes Ã— 0) âˆ’ (0 invalid key actions Ã— 0); additional deductions: 0 corrected Ã— 0, 0 deleted characters Ã— 0, 0 omitted words Ã— 1, 0 extra words Ã— 1; floor 0"
+        },
+        "responseStatus": 200
+      },
+      "configuration": {
+        "maximumMarks": 100,
+        "basis": "entry-events",
+        "characterPenalty": 0,
+        "wordPenalty": 0,
+        "correctedMistakePenalty": 0,
+        "backspacePenalty": 0,
+        "typingMistakePenalty": 0,
+        "invalidKeyPenalty": 0,
+        "deletedCharacterPenalty": 0,
+        "omittedWordPenalty": 1,
+        "extraWordPenalty": 1,
+        "durationMinutes": 10,
+        "earlySubmission": true
+      },
+      "screenshots": [
+        "A17-long-prefix-setup.png",
+        "A17-long-prefix-before-submit.png",
+        "A17-long-prefix-result.png"
+      ]
+    },
+    "A18": {
+      "status": "Pass",
+      "completedAt": "2026-12-21T13:39:47.120Z",
+      "expected": "Tab B observes Tab A ownership and cannot start concurrently; Tab A completes; exactly one completed authoritative record remains after both tabs reload.",
+      "actual": {
+        "initialHistoryCount": 0,
+        "ownershipNotice": "An examination or endurance session is active in another tab. This tab is read-only until it finishes.",
+        "concurrentStartDisabled": true,
+        "startClickBlocked": true,
+        "answerRetained": true,
+        "historyAAfter": 1,
+        "historyAAfterReload": 1,
+        "historyBAfterReload": 1,
+        "authoritativeRecordCountBeforeReload": 1,
+        "authoritativeRecordCountAfterReload": 1,
+        "recordStatuses": [
+          {
+            "id": "8dc203e6-fa26-407d-8f74-ed20d73ba026",
+            "status": "completed",
+            "reason": "early-submission",
+            "answer": "The Court"
+          }
+        ],
+        "responseStatusA": 200,
+        "responseStatusB": 200
+      },
+      "screenshots": [
+        "A18-tab-a-active.png",
+        "A18-tab-b-owned-session-block.png",
+        "A18-tab-a-completed.png",
+        "A18-tab-b-final-history.png"
+      ]
+    },
+    "Supplementary": {
+      "status": "Pass",
+      "completedAt": "2026-12-21T13:59:44.816Z",
+      "expected": "350 passages, readable navigation glyphs, fresh-context targets 48/98, and initial WPM shown as Calculating.",
+      "actual": {
+        "passageCountText": "350 passages",
+        "passageCardCount": 350,
+        "navigationGlyphs": [
+          "⌂",
+          "⌨",
+          "◷",
+          "E",
+          "A",
+          "D",
+          "T",
+          "▤",
+          "G",
+          "P",
+          "C",
+          "AI",
+          "◴",
+          "⚙"
+        ],
+        "targetWpm": "48",
+        "targetAccuracy": "98",
+        "initialLiveText": "Net Calculating… WPM Â· Final accuracy 0% Â· Historical accuracy 0% Â· Errors 0 Â· Corrected 0 Â· Remaining 0",
+        "responseStatus": 200
+      },
+      "screenshots": [
+        "S01-passage-library.png",
+        "S02-initial-live-wpm.png"
+      ],
+      "limitations": "Backup export/restore, invalid-backup rejection, and offline/reconnection were not exercised in this pass."
+    }
+  },
+  "notes": [],
+  "finishedAt": "2026-12-21T13:59:44.852Z"
+}
