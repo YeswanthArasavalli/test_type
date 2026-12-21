@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildContinuousPassage, filterPassages, passages, phase1Passages } from './passages';
-import { buildBackup,clearUserData,defaultSettings,loadSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,type CustomPassage,type Session,type StoredExam } from './storage';
+import { buildBackup,clearUserData,defaultSettings,loadSettings,normalizeSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,type CustomPassage,type Session,type StoredExam } from './storage';
 
 describe('passage library', () => {
   it('contains 50 distinct original practice passages across categories and difficulty levels', () => {
@@ -28,6 +28,13 @@ describe('local persistence', () => {
     expect(loadSettings()).toEqual(defaultSettings);
     persistSettings({ ...defaultSettings, targetWpm: 55 }); expect(loadSettings().targetWpm).toBe(55);
     localStorage.setItem('ap-typing-settings-v1', '{bad'); expect(loadSettings()).toEqual(defaultSettings);
+  });
+  it('uses the 48 WPM default and leaves ambiguous legacy 45 WPM targets to a one-time choice', () => {
+    expect(defaultSettings.targetWpm).toBe(48);
+    const pending = normalizeSettings({ version: 2, targetWpm: 45 }); expect(pending.targetMigrationPending).toBe(true);
+    persistSettings({ ...pending, fontSize: 24 }); expect(loadSettings().targetMigrationPending).toBe(true);
+    expect(normalizeSettings({ version: 2, targetWpm: 55 }).targetWpm).toBe(55);
+    expect(normalizeSettings({ version: 3, targetWpm: 45 }).targetMigrationPending).toBe(false);
   });
   it('stores history once per id and reads newest first', async () => {
     const base = { grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, entryEvents: 103, correctEntryEvents: 101, incorrectEntryEvents: 2, historicalAccuracy: 98.1, uncorrectedMistakes: 0, completion: 40, activeSeconds: 30, passageId: 'p-01', passageTitle: 'One', mode: 'Practice' as const, duration: 30 };

@@ -16,11 +16,27 @@ describe('analytics aggregation', () => {
   const stats = aggregateAnalytics([record({entryMetricsAvailable:false})]);
   expect(stats.historicalAccuracy).toBeNull(); expect(stats.historicalCoverage).toBe(0); expect(stats.finalAccuracy).toBe(90);
  });
+ it('keeps practice scores grouped by their immutable profile snapshots', () => {
+  const a = record({ id:'a', scoringProfileId:'characters-v1', scoringProfileName:'Character practice', score:{ grossScore:100, typingMistakeDeduction:0, invalidKeyDeduction:0, characterErrorDeduction:3, wordErrorDeduction:0, correctionDeduction:0, backspaceDeduction:0, deletedCharacterDeduction:0, omittedWordDeduction:0, extraWordDeduction:0, totalDeductions:3, finalScore:97, maximumMarks:100, scorePercentage:97, formula:'character formula' }, editing:{ backspaceActions:2, deleteActions:1, deletedCharacters:3, selectionReplacements:0, undoActions:0, redoActions:0 } });
+  const b = record({ id:'b', scoringProfileId:'words-v1', scoringProfileName:'Word practice', score:{ grossScore:50, typingMistakeDeduction:0, invalidKeyDeduction:0, characterErrorDeduction:0, wordErrorDeduction:10, correctionDeduction:0, backspaceDeduction:0, deletedCharacterDeduction:0, omittedWordDeduction:0, extraWordDeduction:0, totalDeductions:10, finalScore:40, maximumMarks:50, scorePercentage:80, formula:'word formula' } });
+  const stats = aggregateAnalytics([a,b]);
+  expect(stats.scoreProfiles).toHaveLength(2);
+  expect(stats.editingSummary).toMatchObject({ availableSessions:1, backspaceActions:2, deleteActions:1, deletedCharacters:3 });
+ });
  it('deduplicates stable IDs across session and examination stores',()=>{
   const m=record({id:'same'}).metrics;
   const session:Session={...m,id:'same',passageId:'p1',passageTitle:'session',mode:'Practice',completedAt:'2026-06-01T10:01:00Z',duration:60};
   const exam:StoredExam={id:'same',status:'completed',startedAt:'2026-06-01T10:00:00Z',finishedAt:'2026-06-01T10:02:00Z',passageId:'p1',passageTitle:'exam',configuration:{durationMinutes:1},answer:'text',reason:'timer-expired',metrics:m,intervals:[],mode:'exam',weaknessSummary:[]};
   const rows=unifyRecords([session],[exam]);expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({type:'exam',passageTitle:'exam'});expect(aggregateAnalytics(rows).completed).toBe(1);
+ });
+ it('preserves a three-session legacy history without fabricating new score or edit fields',()=>{
+  const metrics=record({entryMetricsAvailable:false,score:undefined,editing:undefined}).metrics;
+  const sessions:Session[]=['legacy-1','legacy-2','legacy-3'].map((id,index)=>({...metrics,id,passageId:`p-${index+1}`,passageTitle:`Saved ${index+1}`,mode:'Practice' as const,completedAt:`2026-06-0${index+1}T10:00:00Z`,duration:120,entryMetricsAvailable:false}));
+  const rows=unifyRecords(sessions,[]);
+  expect(rows).toHaveLength(3);
+  expect(rows.map((row)=>row.metrics.netWpm)).toEqual([27,27,27]);
+  expect(rows.every((row)=>row.score===undefined&&row.editing===undefined&&!row.entryMetricsAvailable)).toBe(true);
+  expect(aggregateAnalytics(rows)).toMatchObject({completed:3,historicalAccuracy:null,historicalCoverage:0});
  });
  it('filters by period, type, category, difficulty, duration, and status', () => {
   const today = new Date(2026,5,12,12); const rows=[record({id:'today',finishedAt:'2026-06-12T05:00:00.000Z'}),record({id:'old',finishedAt:'2026-05-01T05:00:00.000Z'}),record({id:'interrupted',type:'exam',status:'interrupted',finishedAt:'2026-06-12T05:30:00.000Z'})];

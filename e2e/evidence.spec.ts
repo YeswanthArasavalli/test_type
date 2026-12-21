@@ -25,7 +25,6 @@ test('captures desktop QA evidence for dashboard, expert practice, result, and h
   await input.pressSequentially(passageText?.slice(0, 25) ?? '');
   await expect(page.locator('.metric-strip')).toContainText('CORRECTED MISTAKES3');
   await page.screenshot({ path: path.join(evidence, '03-active-typing.png'), fullPage: true });
-  await page.clock.fastForward(30_000);
   await page.getByRole('button', { name: 'Finish session' }).click();
   await expect(page.getByText('Submitted manually')).toBeVisible();
   await page.screenshot({ path: path.join(evidence, '04-completed-result.png'), fullPage: true });

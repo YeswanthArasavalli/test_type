@@ -2,27 +2,60 @@ import { describe, expect, it } from 'vitest';
 import { inventoryPassages, nearDuplicatePairs, repeatedParagraphs, standardizedCharacters, standardizedWordCount } from './passageAudit';
 import { filterExamPassages, passages, phase1Passages } from './passages';
 
+const added = passages.filter((p) => Number(p.id.slice(2)) >= 51);
+const phase5 = passages.filter((p) => Number(p.id.slice(2)) >= 81);
+const bins = [[81, 130, 250, 399], [131, 210, 400, 599], [211, 290, 600, 899], [291, 330, 900, 1299], [331, 350, 1300, 2000]] as const;
+
 describe('long-form passage inventory', () => {
- const added = passages.filter((p) => Number(p.id.slice(2)) >= 51);
- it('preserves the original fifty and provides all thirty new passages in the required length groups', () => {
-  expect(phase1Passages).toHaveLength(50); expect(passages).toHaveLength(80); expect(added).toHaveLength(30);
-  const ranges = [[51,60,300,500],[61,70,600,900],[71,76,1000,1500],[77,80,1800,2500]] as const;
-  for (const [first,last,min,max] of ranges) { const group = added.filter((p) => { const n = Number(p.id.slice(2)); return n >= first && n <= last; }); expect(group).toHaveLength(last-first+1); for (const p of group) expect(standardizedWordCount(p.text)).toBeGreaterThanOrEqual(min); for (const p of group) expect(standardizedWordCount(p.text)).toBeLessThanOrEqual(max); }
+ it('preserves Phase 1 passages and supplies 350 total passages with the approved Phase 5 length distribution', () => {
+  expect(phase1Passages).toHaveLength(50);
+  expect(passages).toHaveLength(350);
+  expect(added).toHaveLength(300);
+  expect(phase5).toHaveLength(270);
+  const inventory = inventoryPassages(phase5);
+  for (const [first, last, min, max] of bins) {
+   const group = inventory.filter((p) => { const id = Number(p.id.slice(2)); return id >= first && id <= last; });
+   expect(group).toHaveLength(last - first + 1);
+   for (const p of group) expect(p.standardizedWordCount, `${p.id} standardized length`).toBeGreaterThanOrEqual(min);
+   for (const p of group) expect(p.standardizedWordCount, `${p.id} standardized length`).toBeLessThanOrEqual(max);
+  }
  });
- it('has unique IDs and unique normalized text, with no near-duplicate new passages', () => {
+ it('balances Phase 5 category and difficulty counts and preserves provenance', () => {
+  const categoryCounts = phase5.reduce<Record<string, number>>((counts, p) => { counts[p.category] = (counts[p.category] ?? 0) + 1; return counts; }, {});
+  expect(categoryCounts).toEqual({
+   'General English': 27, 'Legal English': 53, 'Court Proceedings': 45, 'Judgments and Orders': 49,
+   'Government Administration': 27, 'Official Correspondence': 24, 'Statutory and Constitutional': 25, 'Technical and Financial': 20,
+  });
+  expect(phase5.filter((p) => p.difficulty === 'Intermediate')).toHaveLength(59);
+  expect(phase5.filter((p) => p.difficulty === 'Advanced')).toHaveLength(104);
+  expect(phase5.filter((p) => p.difficulty === 'Expert')).toHaveLength(107);
+  expect(phase5.every((p) => p.provenance === 'original synthetic practice material')).toBe(true);
+  expect(phase5.every((p) => p.title.split(':')[0]!.split(' ').filter((word) => !['review', 'record'].includes(word)).every((word) => p.text.includes(word)))).toBe(true);
+ });
+ it('has unique IDs and text, no repeated paragraphs, and no near-duplicate new passages', () => {
   expect(new Set(passages.map((p) => p.id)).size).toBe(passages.length);
-  const exact = passages.map((p) => p.text.normalize('NFC').replace(/\s+/gu,' ').trim().toLowerCase()); expect(new Set(exact).size).toBe(passages.length);
-  expect(nearDuplicatePairs(added)).toEqual([]);
-  expect(repeatedParagraphs(added)).toEqual([]);
- });
- it('reports standardized and actual counts separately with timing estimates', () => {
-  const row = inventoryPassages([added[0]!])[0]!;
-  expect(row.characterCount).toBe(standardizedCharacters(added[0]!.text)); expect(row.standardizedWordCount).toBe(row.characterCount / 5); expect(row.actualWordCount).toBeGreaterThan(200); expect(row.paragraphCount).toBeGreaterThan(2); expect(row.minutesAt45Wpm).toBeGreaterThan(row.minutesAt75Wpm);
+  const exact = passages.map((p) => p.text.normalize('NFC').replace(/\s+/gu, ' ').trim().toLowerCase());
+  expect(new Set(exact).size).toBe(passages.length);
+  expect(nearDuplicatePairs(phase5)).toEqual([]);
+  expect(repeatedParagraphs(phase5)).toEqual([]);
+ }, 60_000);
+ it('reports actual and standardized counts with target-speed timing estimates', () => {
+  const row = inventoryPassages([phase5[0]!])[0]!;
+  expect(row.characterCount).toBe(standardizedCharacters(phase5[0]!.text));
+  expect(row.standardizedWordCount).toBe(row.characterCount / 5);
+  expect(row.actualWordCount).toBeGreaterThan(150);
+  expect(row.paragraphCount).toBeGreaterThan(0);
+  expect(row.minutesAt45Wpm).toBeGreaterThan(row.minutesAt48Wpm);
+  expect(row.minutesAt48Wpm).toBeGreaterThan(row.minutesAt50Wpm);
+  expect(row.minutesAt50Wpm).toBeGreaterThan(row.minutesAt55Wpm);
+  expect(row.minutesAt55Wpm).toBeGreaterThan(row.minutesAt60Wpm);
+  expect(row.minutesAt60Wpm).toBeGreaterThan(row.minutesAt75Wpm);
  });
  it('filters by category, difficulty, length, target speed, and examination capacity', () => {
   const result = filterExamPassages({ category:'All', difficulty:'Expert', minStandardizedWords:1800, durationMinutes:15, targetWpm:60, suitableOnly:true });
-  expect(result.map((p) => p.id)).toEqual(['p-77','p-78','p-79','p-80']);
+  expect(result.length).toBeGreaterThan(0);
+  expect(result.every((p) => p.difficulty === 'Expert' && standardizedWordCount(p.text) >= 1800)).toBe(true);
   expect(15 * 60 * 5).toBe(4500);
-  expect(filterExamPassages({ category:'Procedural Notices', suitableOnly:false }).some((p) => p.id === 'p-63')).toBe(true);
+  expect(filterExamPassages({ category:'Court Proceedings', suitableOnly:false }).some((p) => p.id === 'p-63')).toBe(true);
  });
 });

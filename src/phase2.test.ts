@@ -7,11 +7,18 @@ describe('examination configuration and restrictions', () => {
  it('clamps custom duration and word limit and snapshots configuration immutably', () => {
   const config = validateExamConfiguration({ durationMinutes: 99, maxWords: 12.8, hiddenPassage: true });
   expect(config.durationMinutes).toBe(30); expect(config.maxWords).toBe(12); expect(config.hiddenPassage).toBe(true);
-  const frozen = immutableExamSnapshot(config); expect(Object.isFrozen(frozen)).toBe(true); expect(Object.isFrozen(frozen)).toBe(true);
+  const frozen = immutableExamSnapshot(config); expect(Object.isFrozen(frozen)).toBe(true); expect(Object.isFrozen(frozen.scoringProfile)).toBe(true);
  });
  it('blocks disabled deletion, navigation, clipboard, and undo while leaving ordinary practice unrestricted', () => {
   expect(examBlockedKey('Backspace', {}, genericExamConfiguration)).toBe(true);
   expect(examBlockedKey('ArrowLeft', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('CapsLock', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('Tab', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('Delete', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('Home', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('End', {}, genericExamConfiguration)).toBe(true);
+  expect(examBlockedKey('Tab', {}, { ...genericExamConfiguration, allowTab: true })).toBe(false);
+  expect(examBlockedKey('CapsLock', {}, { ...genericExamConfiguration, allowCapsLock: true })).toBe(false);
   expect(examBlockedKey('ArrowLeft', {}, { ...genericExamConfiguration, allowArrowNavigation: true })).toBe(false);
   expect(examBlockedInput('insertFromPaste', genericExamConfiguration, false)).toBe(true);
   expect(examBlockedInput('historyUndo', genericExamConfiguration, false)).toBe(true);

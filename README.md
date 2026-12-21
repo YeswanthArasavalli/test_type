@@ -61,7 +61,7 @@ npm run build
 npm run preview
 ```
 
-The production bundle is emitted to `dist`. The source repository is [GitHub: YeswanthArasavalli/Typing-Trainer](https://github.com/YeswanthArasavalli/Typing-Trainer) (private). The authorized production deployment is hosted on Vercel; its public URL and deployment details are recorded in `qa/phase4-release.md` after release.
+The production bundle is emitted to `dist`. The private source repository is [GitHub: YeswanthArasavalli/typing_trainer](https://github.com/YeswanthArasavalli/typing_trainer), default branch `main`. The existing production URL supplied by the owner is [typing-trainer-blush.vercel.app](https://typing-trainer-blush.vercel.app/). Its owning Vercel project and deployed commit are pending verification because the connected account exposes only an unrelated PrepOS project. No replacement Vercel project is authorized.
 
 Vercel project settings: project root `.`, framework Vite, install command `npm install`, build command `npm run build`, output directory `dist`; `api/generate.ts` is deployed as a serverless function. Keep AI environment variables unset to preserve the disabled state. Never put provider credentials in `VITE_*` variables or client files. Live AI requests require separate authorization.
 
