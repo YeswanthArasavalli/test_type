@@ -1,3 +1,4 @@
+import { alignAttempt, alignOptimal, alignSequences } from './alignment';
 export type CharacterDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'transposition' | 'capitalization' | 'space' | 'punctuation' | 'number'; expectedIndex: number; typedIndex: number };
 export type WordDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'capitalization' | 'spacing' | 'transposition'; expectedIndex: number; typedIndex: number };
 export type MistakeAnalysis = { characters: CharacterDifference[]; words: WordDifference[]; categories: Record<string, number>; attemptedCharacters: number; unattemptedCharacters: number; omittedWords: number; extraWords: number; wordWeaknesses: Array<{ word: string; errors: number; opportunities: number; entered: string[] }> };
@@ -8,43 +9,9 @@ function baseType(a: string, b: string): CharacterDifference['type'] {
   if (/\p{P}/u.test(a) || /\p{P}/u.test(b)) return 'punctuation';
   return 'substitution';
 }
-function align<T>(a: T[], b: T[], equal: (x: T, y: T) => boolean, preferDeletion = false) {
-  const band = Math.min(128, Math.max(32, Math.abs(a.length - b.length)));
-  const width = band * 2 + 1; const rows: Int32Array[] = [];
-  const first = new Int32Array(width); first.fill(1_000_000_000); for (let j = 0; j <= Math.min(b.length, band); j++) first[j + band] = j; rows.push(first);
-  for (let i = 1; i <= a.length; i++) {
-    const row = new Int32Array(width); row.fill(1_000_000_000);
-    for (let j = Math.max(0, i - band); j <= Math.min(b.length, i + band); j++) {
-      if (j === 0) { row[band - i] = i; continue; }
-      const deletion = rows[i - 1]![j - (i - 1) + band]! + 1;
-      const insertion = row[j - 1 - i + band]! + 1;
-      const substitution = rows[i - 1]![j - (i - 1) + band - 1]! + (equal(a[i - 1]!, b[j - 1]!) ? 0 : 1);
-      row[j - i + band] = Math.min(deletion, insertion, substitution);
-    }
-    rows.push(row);
-  }
-  const ops: Array<{ kind: 'same' | 'substitution' | 'missing' | 'extra'; ai: number; bi: number }> = [];
-  let i = a.length, j = b.length;
-  while (i || j) {
-    const here = rows[i]![j - i + band]!;
-    if (j === 0 && i > 0) { ops.push({ kind: 'missing', ai: --i, bi: 0 }); continue; }
-    if (i === 0 && j > 0) { ops.push({ kind: 'extra', ai: 0, bi: --j }); continue; }
-    if (i && j && equal(a[i - 1]!, b[j - 1]!) && here === rows[i - 1]![j - 1 - (i - 1) + band]) { ops.push({ kind: 'same', ai: --i, bi: --j }); continue; }
-    if (preferDeletion && i && here === rows[i - 1]![j - (i - 1) + band]! + 1) { ops.push({ kind: 'missing', ai: --i, bi: j }); continue; }
-    if (preferDeletion && j && here === rows[i]![j - 1 - i + band]! + 1) { ops.push({ kind: 'extra', ai: i, bi: --j }); continue; }
-    if (i && j && here === rows[i - 1]![j - 1 - (i - 1) + band]! + 1) { ops.push({ kind: 'substitution', ai: --i, bi: --j }); continue; }
-    if (i && here === rows[i - 1]![j - (i - 1) + band]! + 1) { ops.push({ kind: 'missing', ai: --i, bi: j }); continue; }
-    if (j && here === rows[i]![j - 1 - i + band]! + 1) { ops.push({ kind: 'extra', ai: i, bi: --j }); continue; }
-    if (i) { ops.push({ kind: 'missing', ai: --i, bi: j }); continue; }
-    ops.push({ kind: 'extra', ai: i, bi: --j });
-  }
-  return ops.reverse();
-}
 export function analyzeMistakes(expectedText: string, typedText: string) {
-  const expected = [...expectedText], typed = [...typedText];
-  const lookAhead = typed.length < 16 ? 1 : 128;
-  const attemptedWindow = expected.slice(0, Math.min(expected.length, typed.length + lookAhead));
-  const ops = align(attemptedWindow, typed, (a, b) => a === b);
+  const { expected, typed, operations } = alignAttempt(expectedText, typedText);
+  const ops = operations.map(({kind, expectedIndex:ai, typedIndex:bi}) => ({kind, ai, bi}));
   const characters: CharacterDifference[] = [];
   for (let n = 0; n < ops.length; n++) {
     const op = ops[n]!;
@@ -54,28 +21,92 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
       characters.push({ expected: expected[op.ai]!, typed: typed[op.bi]!, type: 'transposition', expectedIndex: op.ai, typedIndex: op.bi });
       characters.push({ expected: expected[next.ai]!, typed: typed[next.bi]!, type: 'transposition', expectedIndex: next.ai, typedIndex: next.bi }); n++; continue;
     }
-    if (op.kind === 'missing' && op.bi < typed.length) characters.push({ expected: expected[op.ai]!, typed: '', type: 'missing', expectedIndex: op.ai, typedIndex: op.bi });
+    if (op.kind === 'missing' && (op.bi < typed.length || typed.length >= expected.length)) characters.push({ expected: expected[op.ai]!, typed: '', type: 'missing', expectedIndex: op.ai, typedIndex: op.bi });
     else if (op.kind === 'missing') continue;
     else if (op.kind === 'extra') characters.push({ expected: '', typed: typed[op.bi]!, type: 'extra', expectedIndex: op.ai, typedIndex: op.bi });
     else characters.push({ expected: expected[op.ai]!, typed: typed[op.bi]!, type: baseType(expected[op.ai]!, typed[op.bi]!), expectedIndex: op.ai, typedIndex: op.bi });
   }
   const tokenPattern = /\S+/gu;
+  if (expectedText.startsWith(typedText)) {
+    const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));
+    return { characters, words:[], categories, attemptedCharacters:typed.length, unattemptedCharacters:Math.max(0,expected.length-typed.length), omittedWords:0, extraWords:0, wordWeaknesses:[] };
+  }
+  if(characters.length===1&&/\s/u.test(characters[0]!.expected||characters[0]!.typed)){
+    const categories={[characters[0]!.type]:1};
+    return {characters,words:[],categories,attemptedCharacters:typed.length,unattemptedCharacters:Math.max(0,expected.length-typed.length),omittedWords:0,extraWords:0,wordWeaknesses:[]};
+  }
   const expectedTokens = [...expectedText.matchAll(tokenPattern)];
   const lastAttempted = ops.reduce((latest, op) => op.bi < typed.length ? Math.max(latest, op.ai + 1) : latest, 0);
-  const expectedWords = expectedTokens.filter((match) => (match.index ?? 0) < lastAttempted).map((match) => match[0]);
   const typedWords = typedText.match(/\S+/gu) ?? [];
-  const wops = align(expectedWords, typedWords, (a, b) => a === b, true);
+  // Include enough expected text to realign short omitted/extra words, but
+  // keep the word window tied to the furthest aligned attempted character.
+  const expectedWords = expectedTokens.filter((match) => (match.index ?? 0) < lastAttempted + 32).map((match) => match[0]);
+  const wops = alignOptimal(expectedWords, typedWords, (a, b) => a === b, true).map(({kind, expectedIndex:ai, typedIndex:bi}) => ({kind, ai, bi}));
   const words: WordDifference[] = [];
   const wordCounts = new Map<string,{word:string;errors:number;opportunities:number;entered:Set<string>}>();
   for (let n = 0; n < wops.length; n++) {
     const op = wops[n]!; if (op.kind === 'same') continue; const next = wops[n + 1];
     if (op.kind !== 'extra' && op.bi < typedWords.length) { const want=expectedWords[op.ai]!; const key=want.toLocaleLowerCase(); const row=wordCounts.get(key) ?? {word:want,errors:0,opportunities:0,entered:new Set<string>()};row.errors++;row.opportunities++;if(typedWords[op.bi])row.entered.add(typedWords[op.bi]!);wordCounts.set(key,row); }
     if (op.kind === 'substitution' && next?.kind === 'substitution' && expectedWords[op.ai] === typedWords[next.bi] && expectedWords[next.ai] === typedWords[op.bi]) { words.push({ expected: expectedWords[op.ai]!, typed: typedWords[op.bi]!, type: 'transposition', expectedIndex: op.ai, typedIndex: op.bi }, { expected: expectedWords[next.ai]!, typed: typedWords[next.bi]!, type: 'transposition', expectedIndex: next.ai, typedIndex: next.bi }); n++; continue; }
-    if (op.kind === 'missing' && op.bi < typedWords.length) words.push({ expected: expectedWords[op.ai]!, typed: '', type: 'missing', expectedIndex: op.ai, typedIndex: op.bi });
+    if (op.kind === 'missing' && op.bi < typedWords.length && (expectedTokens[op.ai]?.index ?? Infinity) < lastAttempted || op.kind === 'missing' && typed.length >= expected.length) words.push({ expected: expectedWords[op.ai]!, typed: '', type: 'missing', expectedIndex: op.ai, typedIndex: op.bi });
     else if (op.kind === 'missing') continue;
     else if (op.kind === 'extra') words.push({ expected: '', typed: typedWords[op.bi]!, type: 'extra', expectedIndex: op.ai, typedIndex: op.bi });
     else { const a = expectedWords[op.ai]!, b = typedWords[op.bi]!; words.push({ expected: a, typed: b, type: a.toLocaleLowerCase() === b.toLocaleLowerCase() ? 'capitalization' : 'substitution', expectedIndex: op.ai, typedIndex: op.bi }); }
   }
+  // Word anchors disambiguate omissions and substitutions. Rebuild differences
+  // from anchored token pairs so one shifted word does not cascade into later
+  // character or whitespace errors. A lone spacing error returns above.
+  const typedTokens=[...typedText.matchAll(tokenPattern)]; const originalCharacters=[...characters]; const repaired:CharacterDifference[]=[];
+  const makeCodePointOffsets=(text:string)=>{const offsets=new Uint32Array(text.length+1);let unit=0,point=0;while(unit<text.length){offsets[unit]=point;const width=(text.codePointAt(unit)??0)>0xffff?2:1;if(width===2)offsets[unit+1]=point;unit+=width;point++;}offsets[text.length]=point;return offsets;};
+  const expectedCodePointOffsets=makeCodePointOffsets(expectedText),typedCodePointOffsets=makeCodePointOffsets(typedText);
+  const leftAnchor:boolean[]=[];let seenLeft=false;for(const op of wops){leftAnchor.push(seenLeft);if(op.kind==='same')seenLeft=true;}
+  const rightAnchor:boolean[]=Array(wops.length).fill(false);let seenRight=false;for(let i=wops.length-1;i>=0;i--){rightAnchor[i]=seenRight;if(wops[i]!.kind==='same')seenRight=true;}
+  for(let wordOpIndex=0;wordOpIndex<wops.length;wordOpIndex++){const op=wops[wordOpIndex]!;
+    const expectedToken=expectedTokens[op.ai],typedToken=typedTokens[op.bi];
+    const wanted=expectedToken?.[0]??'',entered=op.kind==='missing'?'':typedWords[op.bi]??'';
+    const expectedStart=expectedToken?.index===undefined?0:expectedCodePointOffsets[expectedToken.index]!;
+    const typedStart=typedToken?.index===undefined?typed.length:typedCodePointOffsets[typedToken.index]!;
+    const inExpected=(x:CharacterDifference)=>Boolean(wanted)&&x.expectedIndex>=expectedStart&&x.expectedIndex<expectedStart+[...wanted].length;
+    const inTyped=(x:CharacterDifference)=>Boolean(entered)&&x.typedIndex>=typedStart&&x.typedIndex<typedStart+[...entered].length;
+    const hasLeftAnchor=leftAnchor[wordOpIndex]||false;
+    const hasRightAnchor=rightAnchor[wordOpIndex]||false;
+    if(op.kind!=='same'&&(!hasLeftAnchor||!hasRightAnchor)){
+      const isPartialFinalWord=hasLeftAnchor&&op.bi===typedWords.length-1&&Boolean(typedToken)&&Boolean(expectedToken)&&typedText.endsWith(typedWords[op.bi]!)&&typedWords[op.bi]!.length<expectedWords[op.ai]!.length&&expectedWords[op.ai]!.startsWith(typedWords[op.bi]!);
+      if(!isPartialFinalWord)repaired.push(...originalCharacters.filter((x)=>inExpected(x)||inTyped(x)));
+      continue;
+    }
+    if(op.kind==='missing'&&(op.bi>=typedWords.length||expectedToken&&(!/\s$/u.test(typedText)&&(expectedToken.index??0)<typed.length&&(expectedToken.index??0)+expectedToken[0].length>typed.length)))continue;
+    for(let i=repaired.length-1;i>=0;i--)if(!/\s/u.test(repaired[i]!.expected||repaired[i]!.typed)&& (inExpected(repaired[i]!)||inTyped(repaired[i]!)))repaired.splice(i,1);
+    if(op.kind==='same')continue;
+    if(op.kind==='missing'){
+      [...wanted].forEach((char,index)=>repaired.push({expected:char,typed:'',type:'missing',expectedIndex:expectedStart+index,typedIndex:typedStart}));
+      continue;
+    }
+    if(op.kind==='extra'){
+      [...entered].forEach((char,index)=>repaired.push({expected:'',typed:char,type:'extra',expectedIndex:expectedStart,typedIndex:typedStart+index}));
+      continue;
+    }
+    const local=alignSequences([...wanted],[...entered],(a,b)=>a===b);
+    for(let n=0;n<local.length;n++){const x=local[n]!,next=local[n+1];if(x.kind==='same')continue;
+      if(x.kind==='substitution'&&next?.kind==='substitution'&&wanted[x.expectedIndex]===entered[next.typedIndex]&&wanted[next.expectedIndex]===entered[x.typedIndex]){repaired.push({expected:wanted[x.expectedIndex]!,typed:entered[x.typedIndex]!,type:'transposition',expectedIndex:expectedStart+x.expectedIndex,typedIndex:typedStart+x.typedIndex},{expected:wanted[next.expectedIndex]!,typed:entered[next.typedIndex]!,type:'transposition',expectedIndex:expectedStart+next.expectedIndex,typedIndex:typedStart+next.typedIndex});n++;continue;}
+      if(x.kind==='missing')repaired.push({expected:wanted[x.expectedIndex]!,typed:'',type:'missing',expectedIndex:expectedStart+x.expectedIndex,typedIndex:typedStart+x.typedIndex});
+      else if(x.kind==='extra')repaired.push({expected:'',typed:entered[x.typedIndex]!,type:'extra',expectedIndex:expectedStart+x.expectedIndex,typedIndex:typedStart+x.typedIndex});
+      else repaired.push({expected:wanted[x.expectedIndex]!,typed:entered[x.typedIndex]!,type:baseType(wanted[x.expectedIndex]!,entered[x.typedIndex]!),expectedIndex:expectedStart+x.expectedIndex,typedIndex:typedStart+x.typedIndex});
+    }
+  }
+  for(const word of words.filter((x)=>x.type==='missing')){
+    const match=expectedTokens[word.expectedIndex];if(!match)continue;
+    const matchEnd=(match.index??0)+match[0].length;
+    if((match.index??Infinity)>=lastAttempted||(!/\s$/u.test(typedText)&& (match.index??0)<typed.length&&matchEnd>typed.length))continue;
+    const offset=expectedCodePointOffsets[match.index??0]!;
+    for(let i=0;i<[...match[0]].length;i++)if(!repaired.some((x)=>x.type==='missing'&&x.expectedIndex===offset+i))repaired.push({expected:[...match[0]][i]!,typed:'',type:'missing',expectedIndex:offset+i,typedIndex:word.typedIndex});
+  }
+  for(const word of words.filter((x)=>x.type==='extra')){
+    const token=typedTokens[word.typedIndex];if(!token)continue;
+    const offset=typedCodePointOffsets[token.index??0]!;
+    for(let i=0;i<[...token[0]].length;i++)if(!repaired.some((x)=>x.type==='extra'&&x.typedIndex===offset+i))repaired.push({expected:'',typed:[...token[0]][i]!,type:'extra',expectedIndex:word.expectedIndex,typedIndex:offset+i});
+  }
+  characters.splice(0,characters.length,...repaired);
   const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));
   for(const op of wops)if(op.kind==='same'){const want=expectedWords[op.ai]!;const key=want.toLocaleLowerCase();const row=wordCounts.get(key) ?? {word:want,errors:0,opportunities:0,entered:new Set<string>()};row.opportunities++;row.entered.add(typedWords[op.bi]!);wordCounts.set(key,row);}
   return { characters, words, categories, attemptedCharacters: typed.length, unattemptedCharacters: Math.max(0, expected.length - lastAttempted), omittedWords: words.filter((x) => x.type === 'missing').length, extraWords: words.filter((x) => x.type === 'extra').length, wordWeaknesses:[...wordCounts.values()].map((x)=>({word:x.word,errors:x.errors,opportunities:x.opportunities,entered:[...x.entered]})).filter((x)=>x.errors>0) };

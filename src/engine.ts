@@ -1,3 +1,5 @@
+import { alignAttempt, alignAttemptFast } from './alignment';
+
 export type Metrics = {
   grossWpm: number; netWpm: number; accuracy: number; entered: number;
   correct: number; incorrect: number; correctedMistakes: number;
@@ -10,7 +12,8 @@ export type Metrics = {
 export type EntryCategory = 'character' | 'capitalization' | 'punctuation' | 'space' | 'number' | 'extra';
 export type CharacterOpportunity = { expected: string; category: EntryCategory; opportunities: number };
 export type ErrorObservation = { expected: string; entered: string; category: EntryCategory; incorrectEvents: number; correctedEvents: number; remaining: number };
-export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[]; editing?: { backspaceActions: number; deleteActions: number; deletedCharacters: number; selectionReplacements: number } };
+export type TypingEvent = { id: number; expected: string; entered: string; incorrect: boolean; invalid: boolean; active: boolean; corrected: boolean; provisional?:boolean; observed?:boolean };
+export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[]; editing?: { backspaceActions: number; deleteActions: number; deletedCharacters: number; selectionReplacements: number }; events?: TypingEvent[]; currentEventIds?: number[]; nextEventId?: number };
 export type TextEdit = { start: number; end: number; inputType: string };
 export const emptyTypingLedger: TypingLedger = { entryEvents: 0, correctEntryEvents: 0, incorrectEntryEvents: 0, unresolvedErrors: [], characterOpportunities: [], errorObservations: [] };
 const targetCharacterCache = new Map<string, string[]>();
@@ -32,17 +35,53 @@ function entryCategory(expected: string): EntryCategory {
   return 'character';
 }
 
-export function compareAnswer(target: string, answer: string) {
+export function compareAnswer(target: string, answer: string, optimal=false) {
   const typed = [...answer];
-  const expected = targetCharacters(target);
-  let current = 0;
-  while (current < typed.length && current < expected.length && typed[current] === expected[current]) current++;
-  const correct = typed.reduce((sum, char, i) => sum + (char === expected[i] ? 1 : 0), 0);
-  const incorrect = typed.length - correct;
-  return { typed, expected, correct, incorrect, position: Math.min(typed.length, expected.length), complete: typed.length >= expected.length && correct === expected.length };
+  const expected = targetCharacters(target); const { operations } = optimal ? alignAttempt(target,answer) : alignAttemptFast(target, answer);
+  const correct = operations.filter((x) => x.kind === 'same').length;
+  const missing = operations.filter((x) => x.kind === 'missing' && (x.typedIndex < typed.length || typed.length >= expected.length)).length;
+  const incorrect = typed.length - correct + missing;
+  const position = Math.min(expected.length, operations.reduce((latest, x) => x.typedIndex < typed.length ? Math.max(latest, x.expectedIndex + 1) : latest, 0));
+  return { typed, expected, correct, incorrect, position, complete: typed.length === expected.length && correct === expected.length };
 }
 
-/** Preserves error marks for untouched text and records each inserted/replaced character event. */
+function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[], optimal=false) {
+  const { window, operations } = optimal ? alignAttempt(target, answer) : alignAttemptFast(target, answer);
+  const mapping: Array<{ expected: string; incorrect: boolean; invalid: boolean; provisional:boolean }> = Array.from({ length: [...answer].length }, () => ({ expected: '', incorrect: true, invalid: false, provisional:false }));
+  for (const op of operations) {
+    if (op.kind === 'same') mapping[op.typedIndex] = { expected: window[op.expectedIndex] ?? '', incorrect: false, invalid: false, provisional:false };
+    else if (op.kind === 'substitution') {
+      const expected = window[op.expectedIndex] ?? ''; const entered = [...answer][op.typedIndex] ?? '';
+      mapping[op.typedIndex] = { expected, incorrect: true, invalid: /\p{L}/u.test(expected) && !/\p{L}/u.test(entered), provisional:op.typedIndex === [...answer].length-1 && [...answer].length < [...target].length };
+    }
+  }
+  for (let i = 0; i < ids.length; i++) {
+    const event = events.find((x) => x.id === ids[i]); const current = mapping[i];
+    if (event && current) {
+      // The first alignment and a tail classification are provisional. Once an
+      // event is anchored, it is immutable historical evidence; later cursor
+      // shifts cannot turn correct entries into false mistakes.
+      const mayReconcile=!event.observed || Boolean(event.provisional);
+      if(mayReconcile)Object.assign(event,{expected:current.expected,entered:[...answer][i]??'',incorrect:current.incorrect,invalid:current.invalid,provisional:current.provisional,observed:true,active:true});
+      else event.active=true;
+    }
+  }
+  return ids.map((id) => events.find((item) => item.id === id)?.incorrect ?? true);
+}
+
+export function reconcileTypingLedger(target:string, answer:string, ledger:TypingLedger):TypingLedger {
+  const events=(ledger.events??[]).map((event)=>({...event})); const ids=[...(ledger.currentEventIds??[])];
+  const marks=classifyCurrent(target,answer,ids,events,true); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
+  for(const item of errors){const key=`${item.expected}\u0000${item.entered}`;const row=grouped.get(key)??{expected:item.expected,entered:item.entered,category:entryCategory(item.expected),incorrectEvents:0,correctedEvents:0,remaining:0};row.incorrectEvents++;if(item.active)row.remaining++;else row.correctedEvents++;grouped.set(key,row);}
+  return {...ledger,events,unresolvedErrors:marks,entryEvents:events.length,incorrectEntryEvents:errors.length,correctEntryEvents:events.length-errors.length,errorObservations:[...grouped.values()]};
+}
+
+/**
+ * Entry events are kept separately from text alignment. Active characters are
+ * re-aligned after every edit so a single insertion/deletion cannot poison the
+ * rest of the line. Removed events retain their last aligned classification;
+ * they are historical actions and are not erased by later correction.
+ */
 export function applyAnswerEdit(previous: string, next: string, target: string, ledger: TypingLedger, edit?: TextEdit): TypingLedger {
   const before = [...previous]; const after = [...next]; const expected = targetCharacters(target);
   let start = -1; let end = -1; let inserted: string[] = [];
@@ -64,28 +103,35 @@ export function applyAnswerEdit(previous: string, next: string, target: string, 
     end = before.length - suffix;
     inserted = after.slice(start, after.length - suffix);
   }
-  const oldMarks = ledger.unresolvedErrors;
-  const insertedMarks = inserted.map((char, index) => char !== expected[start + index]);
-  const keptSuffix = oldMarks.slice(end);
-  const correctEntryEvents = insertedMarks.filter((wrong) => !wrong).length;
-  const incorrectEntryEvents = insertedMarks.length - correctEntryEvents;
-  const characterOpportunities = [...(ledger.characterOpportunities ?? [])];
-  const errorObservations = [...(ledger.errorObservations ?? [])].map((item) => ({ ...item }));
-  const opportunity = (char: string) => { const existing = characterOpportunities.find((item) => item.expected === char); if (existing) existing.opportunities++; else characterOpportunities.push({ expected: char, category: entryCategory(char), opportunities: 1 }); };
-  const observeError = (want: string, got: string) => { const category = entryCategory(want); const existing = errorObservations.find((item) => item.expected === want && item.entered === got); if (existing) { existing.incorrectEvents++; existing.remaining++; } else errorObservations.push({ expected: want, entered: got, category, incorrectEvents: 1, correctedEvents: 0, remaining: 1 }); };
-  inserted.forEach((char, index) => { const want = expected[start + index]; if (want === undefined) return; opportunity(want); if (char !== want) observeError(want, char); });
-  for (let index = start; index < Math.min(end, oldMarks.length); index++) if (oldMarks[index]) {
-    const want = expected[index]; const got = before[index]; if (want === undefined || got === undefined) continue;
-    const previous = errorObservations.find((item) => item.expected === want && item.entered === got);
-    if (previous && previous.remaining > 0) { previous.correctedEvents++; previous.remaining--; }
+  const events = (ledger.events ?? []).map((event) => ({ ...event }));
+  let currentIds = [...(ledger.currentEventIds ?? before.map((_, index) => index + 1))];
+  let nextEventId = ledger.nextEventId ?? (events.length ? Math.max(...events.map((x) => x.id)) + 1 : currentIds.length + 1);
+  if (!ledger.events) events.push(...before.map((char, index) => ({ id: currentIds[index]!, expected: expected[index] ?? '', entered: char, incorrect: ledger.unresolvedErrors[index] ?? char !== expected[index], invalid: false, active: true, corrected: false })));
+  classifyCurrent(target, previous, currentIds, events);
+  for (const id of currentIds.slice(start, end)) {
+    const removed = events.find((x) => x.id === id);
+    if (removed) { removed.active = false; if (removed.incorrect) removed.corrected = true; }
   }
+  const insertedIds = inserted.map(() => { const id = nextEventId++; events.push({ id, expected: '', entered: '', incorrect: false, invalid: false, active: true, corrected: false }); return id; });
+  currentIds = [...currentIds.slice(0, start), ...insertedIds, ...currentIds.slice(end)];
+  const marks = classifyCurrent(target, next, currentIds, events);
+  const characterOpportunities = [...(ledger.characterOpportunities ?? [])];
+  for (const id of insertedIds) { const want = events.find((item) => item.id === id)?.expected; if (!want) continue; const existing = characterOpportunities.find((item) => item.expected === want); if (existing) existing.opportunities++; else characterOpportunities.push({ expected: want, category: entryCategory(want), opportunities: 1 }); }
+  const errors = events.filter((x) => x.incorrect);
+  const observationMap = new Map<string, ErrorObservation>();
+  for (const item of errors) {
+    const key = `${item.expected}\u0000${item.entered}`; const row = observationMap.get(key) ?? { expected: item.expected, entered: item.entered, category: entryCategory(item.expected), incorrectEvents: 0, correctedEvents: 0, remaining: 0 };
+    row.incorrectEvents++; if (item.active) row.remaining++; else row.correctedEvents++; observationMap.set(key, row);
+  }
+  const errorObservations = [...observationMap.values()];
   return {
-    entryEvents: ledger.entryEvents + insertedMarks.length,
-    correctEntryEvents: ledger.correctEntryEvents + correctEntryEvents,
-    incorrectEntryEvents: ledger.incorrectEntryEvents + incorrectEntryEvents,
-    unresolvedErrors: [...oldMarks.slice(0, start), ...insertedMarks, ...keptSuffix],
+    entryEvents: events.length,
+    correctEntryEvents: events.length - errors.length,
+    incorrectEntryEvents: errors.length,
+    unresolvedErrors: marks,
     characterOpportunities,
     errorObservations,
+    currentEventIds: currentIds, events, nextEventId,
     editing: { backspaceActions: (ledger.editing?.backspaceActions ?? 0) + (edit?.inputType === 'deleteContentBackward' || edit?.inputType === 'deleteWordBackward' ? 1 : 0), deleteActions: (ledger.editing?.deleteActions ?? 0) + (edit?.inputType === 'deleteContentForward' || edit?.inputType === 'deleteWordForward' ? 1 : 0), deletedCharacters: (ledger.editing?.deletedCharacters ?? 0) + (edit?.inputType?.startsWith('delete') ? Math.max(0, end - start) : 0), selectionReplacements: (ledger.editing?.selectionReplacements ?? 0) + (edit && edit.end > edit.start && inserted.length ? 1 : 0) },
   };
 }
@@ -94,12 +140,15 @@ export function createTypingLedger(target: string, answer: string): TypingLedger
   return applyAnswerEdit('', answer, target, emptyTypingLedger);
 }
 
-export function calculateMetrics(target: string, answer: string, seconds: number, ledger = createTypingLedger(target, answer)): Metrics {
-  const { correct, incorrect } = compareAnswer(target, answer);
+export function calculateMetrics(target: string, answer: string, seconds: number, ledger = createTypingLedger(target, answer), optimal=false): Metrics {
+  const { correct, incorrect } = compareAnswer(target, answer, optimal);
   const minutes = Math.max(seconds, 0) / 60;
   const entered = [...answer].length;
+  const { operations } = optimal ? alignAttempt(target,answer) : alignAttemptFast(target, answer);
+  const missing = operations.filter((x) => x.kind === 'missing' && (x.typedIndex < entered || entered >= target.length)).length;
+  const attemptedReference = operations.reduce((latest, x) => x.typedIndex < entered ? Math.max(latest, x.expectedIndex + 1) : latest, 0);
   const grossWpm = minutes > 0 ? Math.round((ledger.entryEvents / 5 / minutes) * 10) / 10 : 0;
-  const accuracy = entered ? Math.round((correct / entered) * 1000) / 10 : 0;
+  const accuracy = entered + missing ? Math.round((correct / (entered + missing)) * 1000) / 10 : 0;
   const historicalAccuracy = ledger.entryEvents ? Math.round((ledger.correctEntryEvents / ledger.entryEvents) * 1000) / 10 : 0;
   const uncorrectedMistakes = ledger.unresolvedErrors.filter(Boolean).length;
   const netWpm = Math.max(0, Math.round((grossWpm * accuracy / 100) * 10) / 10);
@@ -109,8 +158,8 @@ export function calculateMetrics(target: string, answer: string, seconds: number
     incorrectEntryEvents: ledger.incorrectEntryEvents, historicalAccuracy,
     correctedMistakes: ledger.incorrectEntryEvents - uncorrectedMistakes, uncorrectedMistakes,
     remainingMistakes: incorrect,
-    errorPercentage: entered ? Math.round(incorrect / entered * 1000) / 10 : 0,
-    wordsTyped: Math.floor(entered / 5), completion: target.length ? Math.min(100, Math.round(correct / target.length * 100)) : 100,
+    errorPercentage: entered + missing ? Math.round(incorrect / (entered + missing) * 1000) / 10 : 0,
+    wordsTyped: Math.floor(entered / 5), completion: target.length ? Math.min(100, Math.round(attemptedReference / target.length * 100)) : 100,
     activeSeconds: Math.max(0, Math.floor(seconds)),
     backspaceActions: ledger.editing?.backspaceActions ?? 0,
     deleteActions: ledger.editing?.deleteActions ?? 0,
