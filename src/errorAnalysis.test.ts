@@ -40,17 +40,48 @@ describe('deterministic mistake alignment', () => {
     expect(manualSubmit).toEqual(timerExpiry);
     expect(timerExpiry.omittedWords).toBe(0);
   });
+  it('separates a mistyped unfinished final word from its unattempted suffix', () => {
+    const reference='The reader’s check includes attachments.';
+    const answer="The reader's check includes attache";
+    const result=analyzeMistakes(reference,answer);
+    expect(result.incompleteWords).toEqual([expect.objectContaining({expected:'attachments.',typed:'attache',type:'incomplete',unattemptedSuffix:'nts.'})]);
+    expect(result.words.some((x)=>x.expected==='attachments.'&&x.type==='substitution')).toBe(false);
+    expect(result.characters).toContainEqual(expect.objectContaining({expected:'’',typed:"'",type:'punctuation'}));
+    expect(result.unattemptedCharacters).toBe(4);
+  });
+
+  it('reports short and nearly complete final words with their remaining suffixes', () => {
+    const expected='The attachments.';
+    const cases=[['a','ttachments.'],['at','tachments.'],['attach','ments.'],['attachments','.']] as const;
+    for(const [typed,suffix] of cases){
+      const result=analyzeMistakes(expected,`The ${typed}`);
+      expect(result.incompleteWords).toContainEqual(expect.objectContaining({expected:'attachments.',typed,type:'incomplete',unattemptedSuffix:suffix}));
+      expect(result.words.some((x)=>x.expected==='attachments.'&&x.type==='substitution')).toBe(false);
+    }
+  });
+
+  it('keeps an unfinished-looking word completed once a later word is entered', () => {
+    const result=analyzeMistakes('The attachments. today.','The attache today.');
+    expect(result.incompleteWords).toHaveLength(0);
+    expect(result.words).toContainEqual(expect.objectContaining({expected:'attachments.',typed:'attache',type:'substitution'}));
+  });
+
+  it('treats a mistyped final word followed by a space as a completed substitution', () => {
+    const result=analyzeMistakes('The attachments.','The attache ');
+    expect(result.incompleteWords).toHaveLength(0);
+    expect(result.words).toContainEqual(expect.objectContaining({expected:'attachments.',typed:'attache',type:'substitution'}));
+  });
   it('keeps punctuation-only substitutions in character analysis without creating word spelling errors', () => {
     const result = analyzeMistakes('The reader’s note is filed.', "The reader's note is filed.");
     expect(result.characters).toContainEqual(expect.objectContaining({ expected:'’', typed:"'", type:'punctuation' }));
     expect(result.words).toHaveLength(0);
     expect(result.wordWeaknesses).toHaveLength(0);
   });
-  it('treats a non-prefix final token as a fully attempted incorrect word', () => {
+  it('treats a mistyped final token with an untouched suffix as incomplete', () => {
     const result = analyzeMistakes('The file includes attachments.', 'The file includes attx');
-    expect(result.incompleteWords).toHaveLength(0);
+    expect(result.incompleteWords).toContainEqual(expect.objectContaining({expected:'attachments.',typed:'attx',type:'incomplete',unattemptedSuffix:'chments.'}));
     expect(result.characters.some((x) => x.type === 'substitution' && x.typed === 'x')).toBe(true);
-    expect(result.words).toContainEqual(expect.objectContaining({ expected:'attachments.', typed:'attx', type:'substitution' }));
+    expect(result.words.some((x) => x.expected==='attachments.'&&x.type==='substitution')).toBe(false);
   });
   it('aligns omitted, extra, and repeated words within attempted text', () => {
     const omitted = analyzeMistakes('one two three', 'one three');

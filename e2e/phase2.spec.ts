@@ -48,7 +48,7 @@ test('generic exam config, hidden passage, restrictions, result snapshot, and re
   await expect(page.getByRole('heading', { name: 'Exam simulation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent saved sessions' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent saved sessions' }).locator('..')).toContainText('The Registry and the Missing Annexure');
-  expect(await page.evaluate(() => indexedDB.databases().then((dbs) => dbs.find((db) => db.name === 'ap-typing-trainer')?.version))).toBe(3);
+  expect(await page.evaluate(() => indexedDB.databases().then((dbs) => dbs.find((db) => db.name === 'ap-typing-trainer')?.version))).toBe(4);
   await page.getByRole('button', { name: 'Start examination' }).click();
   await page.getByRole('textbox', { name: 'Examination typing input' }).pressSequentially('Interrupted answer');
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 10000 });
@@ -131,6 +131,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.locator('body').evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Practice History' }).click();
   await expect(page.locator('.history-row')).toHaveCount(5);
   await page.getByLabel('Session type').selectOption('Accuracy practice');
@@ -143,24 +144,25 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
 
 test('390-pixel viewport supports exam setup, accuracy, drills, endurance, results, and filtered history', async ({ page }) => {
   await page.clock.install(); await page.setViewportSize({ width:390, height:844 }); await page.goto('/');
-  await page.getByRole('button', { name:'Exam Simulation' }).click();
+  const mobileNav=async(name:string)=>{await page.getByRole('button',{name:'Menu'}).click();await page.getByRole('button',{name}).click();};
+  await mobileNav('Exam Simulation');
   await page.getByLabel('Duration').selectOption('15'); await page.getByLabel('Target WPM').selectOption('60');
   await page.getByLabel('Category').selectOption('Court Proceedings'); await page.getByLabel('Difficulty').selectOption('Expert');
   await page.getByLabel('Length (standardized words)').selectOption('1000-1500');
   await page.getByLabel('Show only passages long enough').check();
   await expect(page.locator('.p2-select select option[value="p-75"]')).toContainText('Preservation of an Electronic Office Record');
   await page.screenshot({ path:'qa/phase2-evidence/10-mobile-exam-setup.png', fullPage:true });
-  await page.getByRole('button', { name:'Accuracy Practice' }).click(); await page.getByRole('button', { name:'Start accuracy attempt' }).click();
+  await mobileNav('Accuracy Practice'); await page.getByRole('button', { name:'Start accuracy attempt' }).click();
   await page.getByRole('textbox', { name:'Examination typing input' }).fill('A short incomplete mobile attempt');
   await page.getByRole('button', { name:'Submit attempt' }).click(); await expect(page.getByRole('heading', { name:'Session results' })).toBeVisible();
   await page.screenshot({ path:'qa/phase2-evidence/11-mobile-result.png', fullPage:true });
-  await page.getByRole('button', { name:'Targeted Drills' }).click(); await page.getByRole('button', { name:'Start drill' }).click();
-  await page.getByRole('button', { name:'Submit attempt' }).click(); await expect(page.getByRole('heading', { name:'Session results' })).toBeVisible();
-  await page.getByRole('button', { name:'Endurance Training' }).click(); await page.getByLabel('Minutes').selectOption('5');
+  await mobileNav('Targeted Drills'); await page.getByRole('button', { name:'Start drill' }).click();
+  await page.getByRole('button', { name:'Submit attempt' }).click(); await expect(page.getByRole('heading', { name:'Empty attempt' })).toBeVisible();
+  await mobileNav('Endurance Training'); await page.getByLabel('Minutes').selectOption('5');
   await page.getByRole('button', { name:'Start endurance session' }).click(); await page.getByRole('button', { name:'Pause' }).click();
   await page.clock.fastForward(90_000); await page.getByRole('button', { name:'Resume' }).click(); await page.clock.fastForward(300_500);
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Performance intervals');
-  await page.getByRole('button', { name:'Practice History' }).click(); await expect(page.locator('.history-row')).toHaveCount(3);
+  await mobileNav('Practice History'); await expect(page.locator('.history-row')).toHaveCount(3);
   await page.getByLabel('Session type').selectOption('Endurance practice'); await expect(page.locator('.history-row')).toHaveCount(1);
   expect(await page.locator('body').evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
 });

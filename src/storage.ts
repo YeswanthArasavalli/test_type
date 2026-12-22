@@ -8,7 +8,9 @@ export const defaultSettings: Settings = { targetWpm: 48, targetAccuracy: 98, fo
 export type CompletionReason = 'passage-complete' | 'content-complete' | 'manual' | 'timer-expired';
 export type Session = Metrics & { id: string; passageId: string; passageTitle: string; passageTextSnapshot?: string; mode: 'Practice' | 'Timed test'; completionReason?: CompletionReason; completedAt: string; duration: number; entryMetricsAvailable?: boolean; scoringProfile?: ScoringProfile; score?: ScoreResult; mistakeAnalysis?: MistakeAnalysis; editing?: EditingStatistics; trainingSnapshot?: { targetWpm: number; targetAccuracy: number; feedback: FeedbackSettings } };
 const DB_NAME = 'ap-typing-trainer';
-const DB_VERSION = 3;
+// Phase 5I raises this without changing stores or rewriting records. Phase 5H
+// (DB v3) cannot open this database, so rollback must use a Phase 5H backup.
+const DB_VERSION = 4;
 
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -21,10 +23,11 @@ function database(): Promise<IDBDatabase> {
 }
 
 export type EditingStatistics = { backspaceActions: number; deleteActions: number; invalidKeyActions?: number; deletedCharacters: number; selectionReplacements: number; undoActions: number; redoActions: number };
-export type StoredExam = { id: string; status: 'completed' | 'interrupted'; startedAt: string; finishedAt: string; passageId: string; passageTitle: string; passageTextSnapshot?: string; configuration: unknown; answer: string; reason: string; metrics: Metrics; intervals: unknown[]; mode: 'exam' | 'accuracy' | 'drill' | 'endurance'; weaknessSummary: unknown[]; targetSnapshot?: { targetWpm:number; targetAccuracy:number }; scoringProfile?: ScoringProfile; score?: ScoreResult; mistakeAnalysis?: MistakeAnalysis; editing?: EditingStatistics; interruptionCount?: number; interruptionSeconds?: number; pausedSeconds?: number };
+export type StoredExam = { id: string; status: string; startedAt: string; finishedAt: string; passageId: string; passageTitle: string; passageTextSnapshot?: string; configuration: unknown; answer: string; reason: string; metrics: Metrics; intervals: unknown[]; mode: 'exam' | 'accuracy' | 'drill' | 'endurance'; weaknessSummary: unknown[]; targetSnapshot?: { targetWpm:number; targetAccuracy:number }; scoringProfile?: ScoringProfile; score?: ScoreResult; mistakeAnalysis?: MistakeAnalysis; editing?: EditingStatistics; interruptionCount?: number; interruptionSeconds?: number; pausedSeconds?: number };
 export type CustomPassage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; origin: 'custom' | 'ai-generated'; createdAt: string; updatedAt: string };
 export type PlanCompletion = { id: string; activityId: string; date: string; completedAt: string; linkedSessionId?: string };
-export type BackupData = { format: 'type-ap-backup'; schemaVersion: 1; exportedAt: string; sessions: Session[]; exams: StoredExam[]; customPassages: CustomPassage[]; planCompletions: PlanCompletion[]; settings: Settings };
+export type BackupData = { format: 'type-ap-backup'; schemaVersion: 2; minimumAppVersion: 'Phase 5I'; exportedAt: string; sessions: Session[]; exams: StoredExam[]; customPassages: CustomPassage[]; planCompletions: PlanCompletion[]; settings: Settings };
+export type ValidatedBackup = { backup: BackupData; counts: Record<string,number>; duplicateIds: number; sourceSchemaVersion: 1 | 2; minimumAppVersion: 'Phase 5H' | 'Phase 5I'; warnings: string[] };
 export async function saveExam(exam: StoredExam): Promise<boolean> {
   const db = await database();
   return new Promise((resolve, reject) => {
@@ -51,15 +54,19 @@ export async function clearUserData(){const db=await database();return new Promi
 export async function readPlanCompletions() { const db=await database(); try { return (await allFromStore<PlanCompletion>(db,'planCompletions')).filter(isPlanCompletion); } finally { db.close(); } }
 export async function savePlanCompletion(item: PlanCompletion) { const db=await database(); return new Promise<boolean>((resolve,reject)=>{ const tx=db.transaction('planCompletions','readwrite'); const store=tx.objectStore('planCompletions'); const check=store.get(item.id); check.onsuccess=()=>{if(!check.result)store.add(item);}; tx.oncomplete=()=>{db.close();resolve(!check.result);}; tx.onerror=()=>{db.close();reject(tx.error);}; }); }
 
-export async function buildBackup(): Promise<BackupData> { const [sessions,exams,customPassages,planCompletions]=await Promise.all([readSessions(),readExams(),readCustomPassages(),readPlanCompletions()]); return {format:'type-ap-backup',schemaVersion:1,exportedAt:new Date().toISOString(),sessions,exams,customPassages,planCompletions,settings:loadSettings()}; }
-export function validateBackup(value: unknown): { backup: BackupData; counts: Record<string,number>; duplicateIds: number } {
- if(!value||typeof value!=='object')throw new Error('Backup must contain a JSON object.'); const x=value as Partial<BackupData>;
- if(x.format!=='type-ap-backup'||x.schemaVersion!==1)throw new Error('Unsupported backup format or version.');
+export async function buildBackup(): Promise<BackupData> { const [sessions,exams,customPassages,planCompletions]=await Promise.all([readSessions(),readExams(),readCustomPassages(),readPlanCompletions()]); return {format:'type-ap-backup',schemaVersion:2,minimumAppVersion:'Phase 5I',exportedAt:new Date().toISOString(),sessions,exams,customPassages,planCompletions,settings:loadSettings()}; }
+export function validateBackup(value: unknown): ValidatedBackup {
+ if(!value||typeof value!=='object')throw new Error('Backup must contain a JSON object.'); const x=value as Partial<Omit<BackupData,'schemaVersion'|'minimumAppVersion'>> & {schemaVersion?:number;minimumAppVersion?:string};
+ if(x.format!=='type-ap-backup')throw new Error('Unsupported backup format. No existing data was changed.');
+ if(x.schemaVersion!==1&&x.schemaVersion!==2)throw new Error(`Backup schema version ${String(x.schemaVersion)} is not supported. Import was stopped before changing existing data.`);
+ const minimumAppVersion=x.schemaVersion===1?'Phase 5H':x.minimumAppVersion;
+ if(minimumAppVersion!=='Phase 5H'&&minimumAppVersion!=='Phase 5I')throw new Error('Backup is missing a supported minimumAppVersion. Import was stopped before changing existing data.');
+ if(x.schemaVersion===2&&minimumAppVersion!=='Phase 5I')throw new Error('Backup schema 2 requires Phase 5I or later. Import was stopped before changing existing data.');
  if(!Array.isArray(x.sessions)||!Array.isArray(x.exams)||!Array.isArray(x.customPassages)||!Array.isArray(x.planCompletions)||!x.settings||typeof x.settings!=='object')throw new Error('Backup is missing required data sections.');
  if(!x.sessions.every(isSession)||!x.exams.every(isStoredExam)||!x.customPassages.every(isCustomPassage)||!x.planCompletions.every(isPlanCompletion))throw new Error('Backup contains an invalid or incompatible record. No data was restored.');
  const unique=<T extends {id:string}>(items:T[])=>{const map=new Map<string,T>();let duplicates=0; for(const item of items){if(map.has(item.id)){duplicates++;continue;}map.set(item.id,item);}return {items:[...map.values()],duplicates};};
  const a=unique(x.sessions),b=unique(x.exams),c=unique(x.customPassages),d=unique(x.planCompletions); const settings=normalizeSettings(x.settings);
- return {backup:{format:'type-ap-backup',schemaVersion:1,exportedAt:typeof x.exportedAt==='string'?x.exportedAt:new Date().toISOString(),sessions:a.items.map(normalizeSession),exams:b.items,customPassages:c.items,planCompletions:d.items,settings},counts:{sessions:a.items.length,exams:b.items.length,customPassages:c.items.length,planCompletions:d.items.length},duplicateIds:a.duplicates+b.duplicates+c.duplicates+d.duplicates};
+ return {backup:{format:'type-ap-backup',schemaVersion:2,minimumAppVersion:'Phase 5I',exportedAt:typeof x.exportedAt==='string'?x.exportedAt:new Date().toISOString(),sessions:a.items.map(normalizeSession),exams:b.items,customPassages:c.items,planCompletions:d.items,settings},counts:{sessions:a.items.length,exams:b.items.length,customPassages:c.items.length,planCompletions:d.items.length},duplicateIds:a.duplicates+b.duplicates+c.duplicates+d.duplicates,sourceSchemaVersion:x.schemaVersion,minimumAppVersion,warnings:x.schemaVersion===1?['Legacy Phase 5H backup (schema 1). Compatible; its minimum application version is inferred as Phase 5H.']:[]};
 }
 export async function restoreBackup(raw: unknown): Promise<{ added: Record<string,number>; duplicateIds:number }> {
  const {backup,duplicateIds}=validateBackup(raw); const priorSettings=loadSettings();
@@ -77,7 +84,7 @@ export async function restoreBackup(raw: unknown): Promise<{ added: Record<strin
 
 function isCustomPassage(v:unknown):v is CustomPassage { if(!v||typeof v!=='object')return false;const x=v as Partial<CustomPassage>;return typeof x.id==='string'&&x.id.length>0&&typeof x.title==='string'&&x.title.trim().length>0&&typeof x.category==='string'&&['Intermediate','Advanced','Expert'].includes(x.difficulty ?? '')&&typeof x.text==='string'&&x.text.trim().length>0&&['custom','ai-generated'].includes(x.origin ?? '')&&typeof x.createdAt==='string'&&Number.isFinite(Date.parse(x.createdAt))&&typeof x.updatedAt==='string'&&Number.isFinite(Date.parse(x.updatedAt)); }
 function isPlanCompletion(v:unknown):v is PlanCompletion {if(!v||typeof v!=='object')return false;const x=v as Partial<PlanCompletion>;return typeof x.id==='string'&&typeof x.activityId==='string'&&typeof x.date==='string'&&typeof x.completedAt==='string'&&Number.isFinite(Date.parse(x.completedAt));}
-function isStoredExam(v:unknown):v is StoredExam {if(!v||typeof v!=='object')return false;const x=v as Partial<StoredExam>;const m=x.metrics as Partial<Metrics>|undefined;const keys=['grossWpm','netWpm','accuracy','entered','correct','incorrect','correctedMistakes','remainingMistakes','errorPercentage','wordsTyped','completion','activeSeconds'];return typeof x.id==='string'&&['completed','interrupted'].includes(x.status ?? '')&&typeof x.startedAt==='string'&&Number.isFinite(Date.parse(x.startedAt))&&typeof x.finishedAt==='string'&&Number.isFinite(Date.parse(x.finishedAt))&&typeof x.passageId==='string'&&typeof x.passageTitle==='string'&&(x.passageTextSnapshot===undefined||typeof x.passageTextSnapshot==='string')&&typeof x.answer==='string'&&typeof x.reason==='string'&&!!m&&keys.every((k)=>Number.isFinite(m[k as keyof Metrics]))&&['exam','accuracy','drill','endurance'].includes(x.mode ?? '')&&Array.isArray(x.intervals)&&Array.isArray(x.weaknessSummary);}
+function isStoredExam(v:unknown):v is StoredExam {if(!v||typeof v!=='object')return false;const x=v as Partial<StoredExam>;const m=x.metrics as Partial<Metrics>|undefined;const keys=['grossWpm','netWpm','accuracy','entered','correct','incorrect','correctedMistakes','remainingMistakes','errorPercentage','wordsTyped','completion','activeSeconds'];return typeof x.id==='string'&&typeof x.status==='string'&&x.status.length>0&&typeof x.startedAt==='string'&&Number.isFinite(Date.parse(x.startedAt))&&typeof x.finishedAt==='string'&&Number.isFinite(Date.parse(x.finishedAt))&&typeof x.passageId==='string'&&typeof x.passageTitle==='string'&&(x.passageTextSnapshot===undefined||typeof x.passageTextSnapshot==='string')&&typeof x.answer==='string'&&typeof x.reason==='string'&&!!m&&keys.every((k)=>Number.isFinite(m[k as keyof Metrics]))&&['exam','accuracy','drill','endurance'].includes(x.mode ?? '')&&Array.isArray(x.intervals)&&Array.isArray(x.weaknessSummary);}
 
 export async function readSessions(): Promise<Session[]> {
   const db = await database();
