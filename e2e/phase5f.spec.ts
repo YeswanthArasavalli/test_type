@@ -51,6 +51,148 @@ test('keyboard-driven production reproduction aligns one missing letter and one 
   await expect(page.locator('.p2-compare-table').first()).toContainText('extra');
 });
 
+test('custom scoring charges a Backspace deletion exactly once', async ({page}) => {
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.getByLabel('Profile').selectOption('custom');
+  await page.getByLabel('Basis').selectOption('entry-events');
+  await page.getByLabel('Maximum marks').fill('100');
+  await page.getByLabel('Per typing mistake').fill('1');
+  await page.getByLabel('Per corrected mistake').fill('2');
+  await page.getByLabel('Per Backspace action').fill('1');
+  await page.getByLabel('Per deleted character').fill('4');
+  await page.getByLabel('Backspace',{exact:true}).check();
+  await page.getByLabel('Duration').selectOption('1');
+  await page.getByLabel('Allow early submission').check();
+  await selectPassageByTitle(page, 'Clear Communication');
+  await page.getByRole('button',{name:'Start examination'}).click();
+  const input=page.getByRole('textbox',{name:'Examination typing input'});
+  await input.pressSequentially('A cx');
+  await input.press('Backspace');
+  await input.pressSequentially('l');
+  await page.getByRole('button',{name:'Submit'}).click();
+  await expect(page.locator('.p5-result')).toContainText('92.00 / 100');
+  await expect(page.locator('.p5-result')).toContainText('Corrected / uncorrected mistakes1 / 0');
+  await expect(page.locator('.p5-result')).toContainText('Backspace actions1');
+  await expect(page.locator('.p5-result')).toContainText('Deleted characters1');
+});
+
+test('custom scoring charges one deleted emoji grapheme once', async ({page}) => {
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.getByLabel('Profile').selectOption('custom');
+  await page.getByLabel('Basis').selectOption('entry-events');
+  await page.getByLabel('Maximum marks').fill('100');
+  await page.getByLabel('Per typing mistake').fill('1');
+  await page.getByLabel('Per corrected mistake').fill('2');
+  await page.getByLabel('Per Backspace action').fill('1');
+  await page.getByLabel('Per deleted character').fill('4');
+  await page.getByLabel('Backspace',{exact:true}).check();
+  await page.getByLabel('Duration').selectOption('1');
+  await page.getByLabel('Allow early submission').check();
+  await selectPassageByTitle(page, 'Clear Communication');
+  await page.getByRole('button',{name:'Start examination'}).click();
+  const input=page.getByRole('textbox',{name:'Examination typing input'});
+  await input.fill('A😀');
+  await input.press('Backspace');
+  await expect(input).toHaveValue('A');
+  await page.getByRole('button',{name:'Submit'}).click();
+  await expect(page.locator('.p5-result')).toContainText('92.00 / 100');
+  await expect(page.locator('.p5-result')).toContainText('Corrected / uncorrected mistakes1 / 0');
+  await expect(page.locator('.p5-result')).toContainText('Backspace actions1');
+  await expect(page.locator('.p5-result')).toContainText('Deleted characters1');
+});
+
+test('browser Backspace counts the requested Unicode grapheme fixtures', async ({page}) => {
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.getByLabel('Profile').selectOption('custom');
+  await page.getByLabel('Basis').selectOption('entry-events');
+  await page.getByLabel('Maximum marks').fill('100');
+  await page.getByLabel('Per typing mistake').fill('0');
+  await page.getByLabel('Per corrected mistake').fill('0');
+  await page.getByLabel('Per Backspace action').fill('0');
+  await page.getByLabel('Per deleted character').fill('1');
+  await page.getByLabel('Backspace',{exact:true}).check();
+  await page.getByLabel('Text selection',{exact:true}).check();
+  await page.getByLabel('Duration').selectOption('1');
+  await page.getByLabel('Allow early submission').check();
+  await selectPassageByTitle(page, 'Clear Communication');
+  await page.getByRole('button',{name:'Start examination'}).click();
+  const input=page.getByRole('textbox',{name:'Examination typing input'});
+  const cases=[['A',1],['😀',1],['AB',2],['é',1],['e\u0301',1],['👨‍👩‍👧‍👦',1],['👍🏽',1],['🇺🇸',1],['A😀B👍🏽🇺🇸',5]] as const;
+  let expectedDeleted=0;
+  for(const [text,count] of cases){
+    await input.fill(text);
+    await input.evaluate((element)=>element.setSelectionRange(0,element.value.length));
+    await input.press('Backspace');
+    await expect(input).toHaveValue('');
+    expectedDeleted+=count;
+  }
+  await input.fill('A👨‍👩‍👧‍👦B');
+  await input.evaluate((element)=>element.setSelectionRange(1,12));
+  await input.pressSequentially('X');
+  await expect(input).toHaveValue('AXB');
+  await input.evaluate((element)=>element.setSelectionRange(1,2));
+  await input.press('Backspace');
+  await expect(input).toHaveValue('AB');
+  expectedDeleted+=2;
+  await page.getByRole('button',{name:'Submit'}).click();
+  await expect(page.locator('.p5-result')).toContainText(`Deleted characters${expectedDeleted}`);
+  await expect(page.locator('.p5-result')).toContainText(`Backspace actions${cases.length+1}`);
+  await expect(page.locator('.p5-result')).toContainText('Selection replacements1');
+  await expect(page.locator('.p5-result')).toContainText(`${(100-expectedDeleted).toFixed(2)} / 100`);
+});
+
+test('partial final words stay incomplete on manual submission and timer expiry', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Accuracy Practice'}).click();
+  const passageOption=page.getByLabel('Passage').locator('option').filter({hasText:'Clear Communication'}).first();
+  await page.getByLabel('Passage').selectOption(await passageOption.getAttribute('value') ?? '');
+  const reference=await page.locator('.p2-passage').innerText();
+  const partial=reference.slice(0,reference.indexOf('attachments.'))+'a';
+  const answer=partial.replace('reader’s',"reader's");
+  await page.getByRole('button',{name:'Start accuracy attempt'}).click();
+  await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
+  await page.getByRole('button',{name:'Submit attempt'}).click();
+  await expect(page.getByText('Incomplete final word: attachments. / a')).toBeVisible();
+  await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
+  await expect(page.locator('.p2-compare-table').first()).toContainText('punctuation');
+  await expect(page.locator('.p2-compare-table').last()).not.toContainText('reader');
+
+  await page.getByRole('button',{name:'Return'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.getByLabel('Duration').selectOption('1');
+  await selectPassageByTitle(page,'Clear Communication');
+  await page.getByRole('button',{name:'Start examination'}).click();
+  await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
+  await page.clock.fastForward(60_500);
+  await expect(page.getByRole('heading',{name:'Session results'})).toBeVisible();
+  await expect(page.getByText('Incomplete final word: attachments. / a')).toBeVisible();
+  await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
+});
+
+test('renders result symbols, missing markers, separators, arrows, and navigation as Unicode', async ({page}) => {
+  await page.goto('/');
+  await expect(page.locator('.nav-arrow')).toHaveText('›');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Typing Practice'}).click();
+  const passageOption=page.getByLabel('Practice passage').locator('option').filter({hasText:'Clear Communication'}).first();
+  await page.getByLabel('Practice passage').selectOption(await passageOption.getAttribute('value') ?? '');
+  await page.getByRole('button',{name:'Begin practice'}).click();
+  await page.getByRole('textbox',{name:'Type the passage here'}).fill('A clear mesage');
+  await page.getByRole('button',{name:'Finish session'}).click();
+  await expect(page.locator('.result-check')).toHaveText('✓');
+  await expect(page.locator('.p5-inline-result')).toContainText('·');
+  await expect(page.locator('.p5-inline-result')).toContainText('−');
+  await expect(page.locator('.p5-inline-result')).toContainText('×');
+  await expect(page.locator('.p5-inline-result')).toContainText('∅');
+  await expect(page.locator('.p5-inline-result')).toContainText('→');
+  await expect(page.locator('.p5-inline-result')).toContainText('Character mistakes');
+  await expect(page.locator('.p5-inline-result')).toContainText('Word mistakes');
+  await expect(page.locator('.p5-inline-result')).not.toContainText(/Ã|Â|â/);
+});
+
 test('two pages sharing storage keep one active owner and one terminal record after reload', async ({page}) => {
   await page.clock.install();
   await page.goto('/');
@@ -344,7 +486,10 @@ test('printed reference stays hidden with every feedback switch off after setup 
   await page.getByLabel('Duration').selectOption('1'); await page.getByRole('checkbox',{name:/Allow early submission/}).check();
   const referenceText=await page.locator('.p2-passage').innerText(); await expect(page.locator('.p2-passage')).toBeVisible();
   await page.getByRole('button',{name:'Start examination'}).click();
+  await expect(page.getByRole('textbox',{name:'Examination typing input'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Reasoned Decision'})).toBeVisible();
   await expect(page.locator('.p2-reference')).toHaveCount(0);
+  await expect(page.locator('.p2-passage')).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toContain(referenceText);
   expect(await page.locator('body').ariaSnapshot()).not.toContain(referenceText);
   const marker=await page.evaluate(()=>JSON.parse(localStorage.getItem('typing-active-exam-v1')||'null'));

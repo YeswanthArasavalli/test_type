@@ -29,6 +29,29 @@ describe('deterministic mistake alignment', () => {
     expect(partial.words).toHaveLength(0);
     expect(partial.unattemptedCharacters).toBeGreaterThan(0);
   });
+  it('records a matching partial final word as incomplete and not as a substitution after earlier punctuation errors', () => {
+    const reference = 'The reader’s note includes attachments.';
+    const answer = "The reader's note includes a";
+    const timerExpiry = analyzeMistakes(reference, answer);
+    const manualSubmit = analyzeMistakes(reference, answer);
+    expect(timerExpiry.characters).toContainEqual(expect.objectContaining({ expected:'’', typed:"'", type:'punctuation' }));
+    expect(timerExpiry.words.some((x) => x.expected === 'attachments.' && x.type === 'substitution')).toBe(false);
+    expect(timerExpiry.incompleteWords).toContainEqual(expect.objectContaining({ expected:'attachments.', typed:'a', type:'incomplete' }));
+    expect(manualSubmit).toEqual(timerExpiry);
+    expect(timerExpiry.omittedWords).toBe(0);
+  });
+  it('keeps punctuation-only substitutions in character analysis without creating word spelling errors', () => {
+    const result = analyzeMistakes('The reader’s note is filed.', "The reader's note is filed.");
+    expect(result.characters).toContainEqual(expect.objectContaining({ expected:'’', typed:"'", type:'punctuation' }));
+    expect(result.words).toHaveLength(0);
+    expect(result.wordWeaknesses).toHaveLength(0);
+  });
+  it('treats a non-prefix final token as a fully attempted incorrect word', () => {
+    const result = analyzeMistakes('The file includes attachments.', 'The file includes attx');
+    expect(result.incompleteWords).toHaveLength(0);
+    expect(result.characters.some((x) => x.type === 'substitution' && x.typed === 'x')).toBe(true);
+    expect(result.words).toContainEqual(expect.objectContaining({ expected:'attachments.', typed:'attx', type:'substitution' }));
+  });
   it('aligns omitted, extra, and repeated words within attempted text', () => {
     const omitted = analyzeMistakes('one two three', 'one three');
     expect(omitted.words).toContainEqual(expect.objectContaining({ expected:'two', type:'missing' }));

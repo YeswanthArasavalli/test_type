@@ -75,6 +75,8 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await input.fill(wrongAttempt);
   await page.getByRole('button', { name: 'Submit attempt' }).click();
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Comparison with previous attempt' })).toHaveCount(0);
+  const firstNet = await page.locator('.p2-results').first().locator('div').filter({hasText:'Net WPM'}).locator('strong').innerText();
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('corrected 0');
   await page.screenshot({ path: 'qa/phase2-evidence/04-accuracy-weaknesses.png', fullPage: true });
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -85,6 +87,9 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
   await expect(page.getByText('Comparison with previous attempt')).toBeVisible();
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('percentage points');
+  const netComparison = page.locator('.p2-compare-table').first().getByRole('row').filter({hasText:'Net WPM'});
+  await expect(netComparison.locator('td').nth(0)).toHaveText(firstNet);
+  await expect(netComparison.locator('td').nth(1)).not.toHaveText(firstNet);
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText(/corrected [1-9]\d*/);
   await page.screenshot({ path: 'qa/phase2-evidence/05-accuracy-comparison.png', fullPage: true });
   await page.getByRole('button', { name: 'Return' }).click();

@@ -29,6 +29,24 @@ describe('practice scoring profiles', () => {
     expect(result.finalScore).toBe(99.55);
     expect(result.formula).toContain('additional deductions');
   });
+  it('charges the TT-01 custom profile for one actual deletion, independently of the Backspace action', () => {
+    let ledger = applyAnswerEdit('', 'A cx', 'A cl', emptyTypingLedger);
+    ledger = applyAnswerEdit('A cx', 'A c', 'A cl', ledger); // inferred removal without beforeinput
+    ledger = applyAnswerEdit('A c', 'A cl', 'A cl', ledger);
+    const custom = { ...noPenaltyProfile, id: 'custom', basis: 'entry-events' as const, typingMistakePenalty: 1, correctedMistakePenalty: 2, backspacePenalty: 1, deletedCharacterPenalty: 4 };
+    const result = scorePractice(evidence({ attemptedCharacters: 4, incorrectEntryEvents: ledger.incorrectEntryEvents, correctedMistakes: 1, backspaceActions: 1, deletedCharacters: ledger.editing?.deletedCharacters ?? 0 }), custom);
+    expect(result.totalDeductions).toBe(8);
+    expect(result.finalScore).toBe(92);
+  });
+  it('charges one custom deleted-character penalty for deleting one emoji grapheme', () => {
+    let ledger = applyAnswerEdit('', 'A😀', 'A', emptyTypingLedger);
+    ledger = applyAnswerEdit('A😀', 'A', 'A', ledger, { start: 3, end: 3, inputType: 'deleteContentBackward' });
+    const custom = { ...noPenaltyProfile, id: 'custom', basis: 'entry-events' as const, typingMistakePenalty: 1, correctedMistakePenalty: 2, backspacePenalty: 1, deletedCharacterPenalty: 4 };
+    expect(ledger).toMatchObject({ incorrectEntryEvents: 1, editing: { backspaceActions: 1, deletedCharacters: 1 } });
+    const result = scorePractice(evidence({ attemptedCharacters: 1, incorrectEntryEvents: ledger.incorrectEntryEvents, correctedMistakes: 1, backspaceActions: 1, deletedCharacters: ledger.editing?.deletedCharacters ?? 0 }), custom);
+    expect(result.totalDeductions).toBe(8);
+    expect(result.finalScore).toBe(92);
+  });
   it('returns unavailable for empty input and clamps the score floor to maximum marks', () => {
     const empty = scorePractice(evidence({ attemptedCharacters: 0 }), noPenaltyProfile);
     expect(empty.scoreAvailable).toBe(false);

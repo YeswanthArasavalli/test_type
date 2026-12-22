@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildExamIntervals, examBlockedInput, examBlockedKey, genericExamConfiguration, immutableExamSnapshot, validateExamConfiguration } from './exam';
 import { applyAnswerEdit, calculateMetrics, emptyTypingLedger } from './engine';
-import { analyzeWeaknesses, compareAccuracyAttempts, makeDrill, performanceChange, weightedIntervalWpm } from './training';
+import { analyzeWeaknesses, compareAccuracyAttempts, makeDrill, performanceChange, selectPreviousAccuracyAttempt, weightedIntervalWpm, type SavedAccuracyAttempt } from './training';
 
 describe('examination configuration and restrictions', () => {
  it('clamps custom duration and word limit and snapshots configuration immutably', () => {
@@ -53,6 +53,24 @@ describe('training analysis', () => {
   expect(comparison.rows.find((x) => x.label === 'Historical entry accuracy')).toMatchObject({ change:1.5, unit:'percentage points' });
   expect(comparison.rows.find((x) => x.label === 'Net WPM')?.change).toBe(2);
   expect(compareAccuracyAttempts(previous,{ ...current, passageId:'p-52' })).toBeNull();
+ });
+ it('selects the latest earlier comparable attempt, excludes self, and breaks timestamp ties by id', () => {
+  const make = (id:string, finishedAt:string, patch:Partial<SavedAccuracyAttempt>={}):SavedAccuracyAttempt => ({ id, mode:'accuracy', status:'completed', finishedAt, passageId:'p-51', passageTextSnapshot:'same reference', netWpm:40, historicalAccuracy:94, accuracy:97, incorrectEntryEvents:8, correctedMistakes:3, uncorrectedMistakes:2, completion:80, reason:'manual', ...patch });
+  const current = make('m-current','2026-12-21T12:00:00.000Z');
+  const previous = selectPreviousAccuracyAttempt([
+   current,
+   make('b-old','2026-12-21T11:00:00.000Z'),
+   make('a-tie','2026-12-21T12:00:00.000Z',{netWpm:31}),
+   make('z-tie','2026-12-21T12:00:00.000Z',{netWpm:32}),
+   make('future','2026-12-21T13:00:00.000Z'),
+   make('other-passage','2026-12-21T11:59:00.000Z',{passageId:'p-52'}),
+   make('other-mode','2026-12-21T11:59:00.000Z',{mode:'exam'}),
+   make('interrupted','2026-12-21T11:59:00.000Z',{status:'interrupted'}),
+   make('incompatible','2026-12-21T11:59:00.000Z',{historicalAccuracy:Number.NaN}),
+   make('changed-reference','2026-12-21T11:59:00.000Z',{passageTextSnapshot:'different reference'}),
+  ], current);
+  expect(previous?.id).toBe('a-tie');
+  expect(selectPreviousAccuracyAttempt([current],current)).toBeUndefined();
  });
  it('calculates a partial final interval and weights total speed by duration', () => {
   const samples = [

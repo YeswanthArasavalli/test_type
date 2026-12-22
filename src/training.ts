@@ -52,6 +52,19 @@ export function freezeExamDraft(configuration: ExamConfiguration, passageId: str
 export function weightedIntervalWpm(intervals: ExamInterval[]) { const seconds = intervals.reduce((n, i) => n + i.endSecond - i.startSecond, 0); const chars = intervals.reduce((n, i) => n + i.entryEvents, 0); return seconds ? Math.round(chars / 5 / (seconds / 60) * 10) / 10 : 0; }
 export function performanceChange(intervals: ExamInterval[]) { if (intervals.length < 2) return null; return Math.round((intervals.at(-1)!.netWpm - intervals[0]!.netWpm) * 10) / 10; }
 export type AccuracyAttempt = { passageId: string; netWpm: number; historicalAccuracy: number; accuracy: number; incorrectEntryEvents: number; correctedMistakes: number; uncorrectedMistakes: number; completion: number; reason: string };
+export type SavedAccuracyAttempt = AccuracyAttempt & { id: string; mode: string; status: 'completed' | 'interrupted'; finishedAt: string; passageTextSnapshot?: string };
+export function selectPreviousAccuracyAttempt(records: SavedAccuracyAttempt[], current: SavedAccuracyAttempt): SavedAccuracyAttempt | undefined {
+ const metricKeys: Array<keyof AccuracyAttempt> = ['netWpm','historicalAccuracy','accuracy','incorrectEntryEvents','correctedMistakes','uncorrectedMistakes','completion'];
+ const hasMetrics = (record: SavedAccuracyAttempt) => metricKeys.every((key) => Number.isFinite(record[key]));
+ const currentTime = Date.parse(current.finishedAt);
+ if (!Number.isFinite(currentTime) || !hasMetrics(current)) return undefined;
+ return records.filter((record) => {
+  const time = Date.parse(record.finishedAt);
+  if (record.id === current.id || record.status !== 'completed' || record.mode !== current.mode || record.passageId !== current.passageId || !Number.isFinite(time) || !hasMetrics(record)) return false;
+  if (record.passageTextSnapshot !== undefined && current.passageTextSnapshot !== undefined && record.passageTextSnapshot !== current.passageTextSnapshot) return false;
+  return time < currentTime || time === currentTime && record.id.localeCompare(current.id) < 0;
+ }).sort((a,b) => Date.parse(b.finishedAt)-Date.parse(a.finishedAt) || b.id.localeCompare(a.id))[0];
+}
 export function compareAccuracyAttempts(previous: AccuracyAttempt, current: AccuracyAttempt) {
  if (previous.passageId !== current.passageId) return null;
  const delta = (a: number, b: number) => Math.round((b-a)*10)/10;

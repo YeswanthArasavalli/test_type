@@ -66,6 +66,66 @@ describe('typing comparison', () => {
     expect(result.correctedMistakes).toBe(0); expect(result.uncorrectedMistakes).toBe(1);
     expect(result.incorrect).toBe(1);
   });
+  it('counts text actually removed even when beforeinput metadata is unavailable', () => {
+    let ledger = applyAnswerEdit('', 'A cx', 'A cl', emptyTypingLedger);
+    ledger = applyAnswerEdit('A cx', 'A c', 'A cl', ledger); // browser/IME change without an inputType
+    ledger = applyAnswerEdit('A c', 'A cl', 'A cl', ledger);
+    const result = calculateMetrics('A cl', 'A cl', 60, ledger);
+    expect(result).toMatchObject({ entryEvents: 5, correctEntryEvents: 4, incorrectEntryEvents: 1, correctedMistakes: 1, uncorrectedMistakes: 0, backspaceActions: 0, deletedCharacters: 1 });
+  });
+  it('counts selected and multi-character replacement removals, but not a no-op deletion', () => {
+    let ledger = createTypingLedger('abcdef', 'abXdef');
+    ledger = applyAnswerEdit('abXdef', 'abdef', 'abcdef', ledger, { start: 2, end: 3, inputType: 'deleteContentBackward' });
+    expect(ledger.editing?.deletedCharacters).toBe(1);
+    ledger = applyAnswerEdit('abdef', 'af', 'abcdef', ledger, { start: 1, end: 4, inputType: 'deleteByCut' });
+    expect(ledger.editing).toMatchObject({ deletedCharacters: 4, selectionReplacements: 0 });
+    ledger = applyAnswerEdit('af', 'af', 'abcdef', ledger, { start: 0, end: 0, inputType: 'deleteContentBackward' });
+    expect(ledger.editing?.deletedCharacters).toBe(4);
+    let replacement = createTypingLedger('abcdef', 'abcdef');
+    replacement = applyAnswerEdit('abcdef', 'abXef', 'abcdef', replacement, { start: 2, end: 4, inputType: 'insertReplacementText' });
+    expect(replacement.editing).toMatchObject({ deletedCharacters: 2, selectionReplacements: 1 });
+  });
+  it.each([
+    ['A', 1],
+    ['😀', 1],
+    ['AB', 2],
+    ['é', 1],
+    ['e\u0301', 1],
+    ['👨‍👩‍👧‍👦', 1],
+    ['👍🏽', 1],
+    ['🇺🇸', 1],
+    ['A😀B👍🏽🇺🇸', 5],
+  ])('counts removed grapheme clusters in %j as %i', (removedText, expectedCount) => {
+    const ledger = createTypingLedger('', removedText);
+    const deleted = applyAnswerEdit(removedText, '', '', ledger, { start: removedText.length, end: removedText.length, inputType: 'deleteContentBackward' });
+    expect(deleted.editing?.deletedCharacters).toBe(expectedCount);
+  });
+  it('keeps consecutive and no-op Backspaces separate from grapheme deletion counts', () => {
+    let ledger = createTypingLedger('', 'AB');
+    ledger = applyAnswerEdit('AB', 'A', '', ledger, { start: 2, end: 2, inputType: 'deleteContentBackward' });
+    ledger = applyAnswerEdit('A', '', '', ledger, { start: 1, end: 1, inputType: 'deleteContentBackward' });
+    expect(ledger.editing).toMatchObject({ backspaceActions: 2, deletedCharacters: 2 });
+    ledger = applyAnswerEdit('', '', '', ledger, { start: 0, end: 0, inputType: 'deleteContentBackward' });
+    expect(ledger.editing).toMatchObject({ backspaceActions: 3, deletedCharacters: 2 });
+  });
+  it('counts graphemes removed in the middle, by selection, and during selection replacement', () => {
+    let middle = createTypingLedger('', 'A👨‍👩‍👧‍👦B');
+    middle = applyAnswerEdit('A👨‍👩‍👧‍👦B', 'AB', '', middle, { start: 12, end: 12, inputType: 'deleteContentBackward' });
+    expect(middle.editing).toMatchObject({ backspaceActions: 1, deletedCharacters: 1, selectionReplacements: 0 });
+    let multiple = createTypingLedger('', 'A👨‍👩‍👧‍👦B');
+    multiple = applyAnswerEdit('A👨‍👩‍👧‍👦B', 'A👨‍👩‍👧‍👦', '', multiple, { start: 13, end: 13, inputType: 'deleteContentBackward' });
+    multiple = applyAnswerEdit('A👨‍👩‍👧‍👦', 'A', '', multiple, { start: 12, end: 12, inputType: 'deleteContentBackward' });
+    expect(multiple.editing).toMatchObject({ backspaceActions: 2, deletedCharacters: 2, selectionReplacements: 0 });
+    let selected = createTypingLedger('', 'ABCD');
+    selected = applyAnswerEdit('ABCD', 'AD', '', selected, { start: 1, end: 3, inputType: 'deleteByCut' });
+    expect(selected.editing).toMatchObject({ deletedCharacters: 2, selectionReplacements: 0 });
+    let selectedEmoji = createTypingLedger('', 'A👨‍👩‍👧‍👦B');
+    selectedEmoji = applyAnswerEdit('A👨‍👩‍👧‍👦B', 'AB', '', selectedEmoji, { start: 1, end: 12, inputType: 'deleteContentBackward' });
+    expect(selectedEmoji.editing).toMatchObject({ backspaceActions: 1, deletedCharacters: 1, selectionReplacements: 0 });
+    let replacement = createTypingLedger('', 'A👨‍👩‍👧‍👦B');
+    replacement = applyAnswerEdit('A👨‍👩‍👧‍👦B', 'AXB', '', replacement, { start: 1, end: 12, inputType: 'insertReplacementText' });
+    expect(replacement.editing).toMatchObject({ deletedCharacters: 1, selectionReplacements: 1 });
+  });
   it('calculates gross/net WPM with five-character words and corrected mistakes separately', () => {
     const ledger = createTypingLedger('abcdefghij', 'abcdefghijkl');
     ledger.unresolvedErrors = [];

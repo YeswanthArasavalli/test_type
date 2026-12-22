@@ -1,4 +1,5 @@
 import { alignAttempt, alignAttemptFast } from './alignment';
+import { analyzeMistakes } from './errorAnalysis';
 
 export type Metrics = {
   grossWpm: number; netWpm: number; accuracy: number; entered: number;
@@ -17,6 +18,24 @@ export type TypingLedger = { entryEvents: number; correctEntryEvents: number; in
 export type TextEdit = { start: number; end: number; inputType: string };
 export const emptyTypingLedger: TypingLedger = { entryEvents: 0, correctEntryEvents: 0, incorrectEntryEvents: 0, unresolvedErrors: [], characterOpportunities: [], errorObservations: [] };
 const targetCharacterCache = new Map<string, string[]>();
+// The ES2023 browser baseline includes Intl.Segmenter. A code-point fallback
+// would silently overcount combining and joined emoji, so no lossy fallback is used.
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+function countGraphemeClusters(text: string) {
+  let count = 0;
+  for (const _segment of graphemeSegmenter.segment(text)) count++;
+  return count;
+}
+function changedText(before: string[], after: string[]) {
+  let prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < before.length - prefix && suffix < after.length - prefix && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
+  return {
+    removed: before.slice(prefix, before.length - suffix).join(''),
+    inserted: after.slice(prefix, after.length - suffix).join(''),
+  };
+}
 function targetCharacters(target: string) {
   let characters = targetCharacterCache.get(target);
   if (!characters) {
@@ -103,6 +122,16 @@ export function applyAnswerEdit(previous: string, next: string, target: string, 
     end = before.length - suffix;
     inserted = after.slice(start, after.length - suffix);
   }
+  // The text diff is the source of truth for removed characters. beforeinput
+  // is not consistently delivered for browser, OSK, assistive, and alternate
+  // input-method edits, so deletion penalties cannot depend on inputType.
+  // Alignment above uses code-point indexes; browser selection offsets are
+  // UTF-16. Use the actual selected slice for selection edits and the text
+  // diff for other edits, without changing the ledger's alignment positions.
+  const changed = changedText(before, after);
+  const removedText = previous === next ? '' : edit && edit.end > edit.start ? previous.slice(edit.start, edit.end) : changed.removed;
+  const removedCharacters = countGraphemeClusters(removedText);
+  const selectionReplacement = removedCharacters > 0 && changed.inserted.length > 0;
   const events = (ledger.events ?? []).map((event) => ({ ...event }));
   let currentIds = [...(ledger.currentEventIds ?? before.map((_, index) => index + 1))];
   let nextEventId = ledger.nextEventId ?? (events.length ? Math.max(...events.map((x) => x.id)) + 1 : currentIds.length + 1);
@@ -150,7 +179,7 @@ export function applyAnswerEdit(previous: string, next: string, target: string, 
     characterOpportunities,
     errorObservations,
     currentEventIds: currentIds, events, nextEventId,
-    editing: { backspaceActions: (ledger.editing?.backspaceActions ?? 0) + (edit?.inputType === 'deleteContentBackward' || edit?.inputType === 'deleteWordBackward' ? 1 : 0), deleteActions: (ledger.editing?.deleteActions ?? 0) + (edit?.inputType === 'deleteContentForward' || edit?.inputType === 'deleteWordForward' ? 1 : 0), deletedCharacters: (ledger.editing?.deletedCharacters ?? 0) + (edit?.inputType?.startsWith('delete') ? Math.max(0, end - start) : 0), selectionReplacements: (ledger.editing?.selectionReplacements ?? 0) + (edit && edit.end > edit.start && inserted.length ? 1 : 0) },
+    editing: { backspaceActions: (ledger.editing?.backspaceActions ?? 0) + (edit?.inputType === 'deleteContentBackward' || edit?.inputType === 'deleteWordBackward' ? 1 : 0), deleteActions: (ledger.editing?.deleteActions ?? 0) + (edit?.inputType === 'deleteContentForward' || edit?.inputType === 'deleteWordForward' ? 1 : 0), deletedCharacters: (ledger.editing?.deletedCharacters ?? 0) + removedCharacters, selectionReplacements: (ledger.editing?.selectionReplacements ?? 0) + (selectionReplacement ? 1 : 0) },
   };
 }
 
@@ -159,12 +188,21 @@ export function createTypingLedger(target: string, answer: string): TypingLedger
 }
 
 export function calculateMetrics(target: string, answer: string, seconds: number, ledger = createTypingLedger(target, answer), optimal=false): Metrics {
-  const { correct, incorrect } = compareAnswer(target, answer, optimal);
   const minutes = Math.max(seconds, 0) / 60;
   const entered = [...answer].length;
-  const { operations } = optimal ? alignAttempt(target,answer) : alignAttemptFast(target, answer);
-  const missing = operations.filter((x) => x.kind === 'missing' && (x.typedIndex < entered || entered >= target.length)).length;
-  const attemptedReference = operations.reduce((latest, x) => x.typedIndex < entered ? Math.max(latest, x.expectedIndex + 1) : latest, 0);
+  let correct:number, incorrect:number, missing:number, attemptedReference:number;
+  if (optimal) {
+    const finalAnalysis=analyzeMistakes(target,answer);
+    missing=finalAnalysis.characters.filter((x)=>x.type==='missing').length;
+    incorrect=finalAnalysis.characters.length;
+    correct=Math.max(0,entered+missing-incorrect);
+    attemptedReference=Math.max(0,[...target].length-finalAnalysis.unattemptedCharacters);
+  } else {
+    ({correct,incorrect}=compareAnswer(target,answer));
+    const {operations}=alignAttemptFast(target,answer);
+    missing=operations.filter((x)=>x.kind==='missing'&&(x.typedIndex<entered||entered>=[...target].length)).length;
+    attemptedReference=operations.reduce((latest,x)=>x.typedIndex<entered?Math.max(latest,x.expectedIndex+1):latest,0);
+  }
   const grossWpm = minutes > 0 ? Math.round((ledger.entryEvents / 5 / minutes) * 10) / 10 : 0;
   const accuracy = entered + missing ? Math.round((correct / (entered + missing)) * 1000) / 10 : 0;
   const historicalAccuracy = ledger.entryEvents ? Math.round((ledger.correctEntryEvents / ledger.entryEvents) * 1000) / 10 : 0;
