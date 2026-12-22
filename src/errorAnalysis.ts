@@ -1,7 +1,7 @@
 import { alignAttempt, alignOptimal, alignSequences } from './alignment';
 export type CharacterDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'transposition' | 'capitalization' | 'space' | 'punctuation' | 'number'; expectedIndex: number; typedIndex: number };
-export type WordDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'capitalization' | 'spacing' | 'transposition'; expectedIndex: number; typedIndex: number };
-export type MistakeAnalysis = { characters: CharacterDifference[]; words: WordDifference[]; categories: Record<string, number>; attemptedCharacters: number; unattemptedCharacters: number; omittedWords: number; extraWords: number; wordWeaknesses: Array<{ word: string; errors: number; opportunities: number; entered: string[] }> };
+export type WordDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'capitalization' | 'spacing' | 'transposition' | 'incomplete'; expectedIndex: number; typedIndex: number };
+export type MistakeAnalysis = { characters: CharacterDifference[]; words: WordDifference[]; incompleteWords?: WordDifference[]; categories: Record<string, number>; attemptedCharacters: number; unattemptedCharacters: number; omittedWords: number; extraWords: number; wordWeaknesses: Array<{ word: string; errors: number; opportunities: number; entered: string[] }> };
 function baseType(a: string, b: string): CharacterDifference['type'] {
   if (/\s/u.test(a) || /\s/u.test(b)) return 'space';
   if (a.toLocaleLowerCase() === b.toLocaleLowerCase()) return 'capitalization';
@@ -9,6 +9,7 @@ function baseType(a: string, b: string): CharacterDifference['type'] {
   if (/\p{P}/u.test(a) || /\p{P}/u.test(b)) return 'punctuation';
   return 'substitution';
 }
+function expectedCodePointOffset(text:string, unitIndex:number) { return [...text.slice(0,unitIndex)].length; }
 export function analyzeMistakes(expectedText: string, typedText: string) {
   const { expected, typed, operations } = alignAttempt(expectedText, typedText);
   const ops = operations.map(({kind, expectedIndex:ai, typedIndex:bi}) => ({kind, ai, bi}));
@@ -29,11 +30,15 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   const tokenPattern = /\S+/gu;
   if (expectedText.startsWith(typedText)) {
     const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));
-    return { characters, words:[], categories, attemptedCharacters:typed.length, unattemptedCharacters:Math.max(0,expected.length-typed.length), omittedWords:0, extraWords:0, wordWeaknesses:[] };
+    const expectedTokens = [...expectedText.matchAll(tokenPattern)];
+    const partial = typedText && !/\s$/u.test(typedText) ? expectedTokens.find((match) => (match.index ?? 0) < typedText.length && (match.index ?? 0) + match[0].length > typedText.length) : undefined;
+    const partialStart = partial?.index ?? typedText.length;
+    const incompleteWords: WordDifference[] = partial ? [{ expected:partial[0], typed:typedText.slice(partialStart), type:'incomplete', expectedIndex:expectedCodePointOffset(expectedText,partialStart), typedIndex:expectedCodePointOffset(typedText,partialStart) }] : [];
+    return { characters, words:[], incompleteWords, categories, attemptedCharacters:typed.length, unattemptedCharacters:Math.max(0,expected.length-typed.length), omittedWords:0, extraWords:0, wordWeaknesses:[] };
   }
   if(characters.length===1&&/\s/u.test(characters[0]!.expected||characters[0]!.typed)){
     const categories={[characters[0]!.type]:1};
-    return {characters,words:[],categories,attemptedCharacters:typed.length,unattemptedCharacters:Math.max(0,expected.length-typed.length),omittedWords:0,extraWords:0,wordWeaknesses:[]};
+    return {characters,words:[],incompleteWords:[],categories,attemptedCharacters:typed.length,unattemptedCharacters:Math.max(0,expected.length-typed.length),omittedWords:0,extraWords:0,wordWeaknesses:[]};
   }
   const expectedTokens = [...expectedText.matchAll(tokenPattern)];
   const lastAttempted = ops.reduce((latest, op) => op.bi < typed.length ? Math.max(latest, op.ai + 1) : latest, 0);
@@ -43,9 +48,15 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   const expectedWords = expectedTokens.filter((match) => (match.index ?? 0) < lastAttempted + 32).map((match) => match[0]);
   const wops = alignOptimal(expectedWords, typedWords, (a, b) => a === b, true).map(({kind, expectedIndex:ai, typedIndex:bi}) => ({kind, ai, bi}));
   const words: WordDifference[] = [];
+  const incompleteWords: WordDifference[] = [];
   const wordCounts = new Map<string,{word:string;errors:number;opportunities:number;entered:Set<string>}>();
   for (let n = 0; n < wops.length; n++) {
     const op = wops[n]!; if (op.kind === 'same') continue; const next = wops[n + 1];
+    const expectedWord=expectedWords[op.ai]??'',typedWord=typedWords[op.bi]??'';
+    const partialFinalWord=op.bi===typedWords.length-1&&Boolean(typedWord)&&!/\s$/u.test(typedText)&&expectedWord.length>typedWord.length&&expectedWord.startsWith(typedWord);
+    if(partialFinalWord){const token=expectedTokens[op.ai];const typedToken=[...typedText.matchAll(tokenPattern)][op.bi];const expectedOffset=expectedCodePointOffset(expectedText,token?.index??0);const typedOffset=expectedCodePointOffset(typedText,typedToken?.index??0);incompleteWords.push({expected:expectedWord,typed:typedWord,type:'incomplete',expectedIndex:expectedOffset,typedIndex:typedOffset});continue;}
+    const punctuationOnly=op.kind==='substitution'&&expectedWord!==typedWord&&expectedWord.replace(/[^\p{L}\p{N}]/gu,'')===typedWord.replace(/[^\p{L}\p{N}]/gu,'');
+    if(punctuationOnly){const key=expectedWord.toLocaleLowerCase();const row=wordCounts.get(key)??{word:expectedWord,errors:0,opportunities:0,entered:new Set<string>()};row.opportunities++;row.entered.add(typedWord);wordCounts.set(key,row);continue;}
     if (op.kind !== 'extra' && op.bi < typedWords.length) { const want=expectedWords[op.ai]!; const key=want.toLocaleLowerCase(); const row=wordCounts.get(key) ?? {word:want,errors:0,opportunities:0,entered:new Set<string>()};row.errors++;row.opportunities++;if(typedWords[op.bi])row.entered.add(typedWords[op.bi]!);wordCounts.set(key,row); }
     if (op.kind === 'substitution' && next?.kind === 'substitution' && expectedWords[op.ai] === typedWords[next.bi] && expectedWords[next.ai] === typedWords[op.bi]) { words.push({ expected: expectedWords[op.ai]!, typed: typedWords[op.bi]!, type: 'transposition', expectedIndex: op.ai, typedIndex: op.bi }, { expected: expectedWords[next.ai]!, typed: typedWords[next.bi]!, type: 'transposition', expectedIndex: next.ai, typedIndex: next.bi }); n++; continue; }
     if (op.kind === 'missing' && op.bi < typedWords.length && (expectedTokens[op.ai]?.index ?? Infinity) < lastAttempted || op.kind === 'missing' && typed.length >= expected.length) words.push({ expected: expectedWords[op.ai]!, typed: '', type: 'missing', expectedIndex: op.ai, typedIndex: op.bi });
@@ -71,7 +82,8 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
     const hasLeftAnchor=leftAnchor[wordOpIndex]||false;
     const hasRightAnchor=rightAnchor[wordOpIndex]||false;
     if(op.kind!=='same'&&(!hasLeftAnchor||!hasRightAnchor)){
-      const isPartialFinalWord=hasLeftAnchor&&op.bi===typedWords.length-1&&Boolean(typedToken)&&Boolean(expectedToken)&&typedText.endsWith(typedWords[op.bi]!)&&typedWords[op.bi]!.length<expectedWords[op.ai]!.length&&expectedWords[op.ai]!.startsWith(typedWords[op.bi]!);
+      const tailWord=typedWords[op.bi]??'',expectedWord=expectedWords[op.ai]??'';
+      const isPartialFinalWord=hasLeftAnchor&&op.bi===typedWords.length-1&&Boolean(typedToken)&&Boolean(expectedToken)&&Boolean(tailWord)&&typedText.endsWith(tailWord)&&tailWord.length<expectedWord.length&&expectedWord.startsWith(tailWord);
       if(!isPartialFinalWord)repaired.push(...originalCharacters.filter((x)=>inExpected(x)||inTyped(x)));
       continue;
     }
@@ -106,8 +118,24 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
     const offset=typedCodePointOffsets[token.index??0]!;
     for(let i=0;i<[...token[0]].length;i++)if(!repaired.some((x)=>x.type==='extra'&&x.typedIndex===offset+i))repaired.push({expected:'',typed:[...token[0]][i]!,type:'extra',expectedIndex:word.expectedIndex,typedIndex:offset+i});
   }
+  // Word alignment owns token boundaries, while character accuracy also
+  // counts one separator with each inserted or omitted word when present.
+  const structuralWordEdits=words.filter((x)=>x.type==='extra'||x.type==='missing');
+  if(!structuralWordEdits.length){
+    for(const item of originalCharacters.filter((x)=>x.type==='space'||x.type==='missing'&&/\s/u.test(x.expected)||x.type==='extra'&&/\s/u.test(x.typed)))if(!repaired.some((x)=>x.type===item.type&&x.expectedIndex===item.expectedIndex&&x.typedIndex===item.typedIndex))repaired.push(item);
+  }else for(const word of structuralWordEdits){
+    const expectedToken=expectedTokens[word.expectedIndex],typedToken=typedTokens[word.typedIndex];
+    if(word.type==='extra'&&typedToken){
+      const tokenEnd=(typedToken.index??0)+typedToken[0].length;const separatorIndex=/\s/u.test(typedText[tokenEnd]??'')?tokenEnd:/\s/u.test(typedText[(typedToken.index??0)-1]??'')?(typedToken.index??0)-1:-1;
+      if(separatorIndex>=0){const typedIndex=expectedCodePointOffset(typedText,separatorIndex);const expectedIndex=expectedCodePointOffset(expectedText,expectedToken?.index??0);if(!repaired.some((x)=>x.type==='space'&&x.typedIndex===typedIndex))repaired.push({expected:'',typed:' ',type:'space',expectedIndex,typedIndex});}
+    }else if(word.type==='missing'&&expectedToken){
+      const tokenEnd=(expectedToken.index??0)+expectedToken[0].length;const separatorIndex=/\s/u.test(expectedText[tokenEnd]??'')?tokenEnd:/\s/u.test(expectedText[(expectedToken.index??0)-1]??'')?(expectedToken.index??0)-1:-1;
+      if(separatorIndex>=0){const expectedIndex=expectedCodePointOffset(expectedText,separatorIndex);const typedIndex=expectedCodePointOffset(typedText,typedToken?.index??typedText.length);if(!repaired.some((x)=>x.type==='missing'&&/\s/u.test(x.expected)&&Math.abs(x.expectedIndex-expectedIndex)<=1))repaired.push({expected:' ',typed:'',type:'missing',expectedIndex,typedIndex});}
+    }
+  }
+  repaired.sort((a,b)=>a.typedIndex-b.typedIndex||a.expectedIndex-b.expectedIndex);
   characters.splice(0,characters.length,...repaired);
   const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));
   for(const op of wops)if(op.kind==='same'){const want=expectedWords[op.ai]!;const key=want.toLocaleLowerCase();const row=wordCounts.get(key) ?? {word:want,errors:0,opportunities:0,entered:new Set<string>()};row.opportunities++;row.entered.add(typedWords[op.bi]!);wordCounts.set(key,row);}
-  return { characters, words, categories, attemptedCharacters: typed.length, unattemptedCharacters: Math.max(0, expected.length - lastAttempted), omittedWords: words.filter((x) => x.type === 'missing').length, extraWords: words.filter((x) => x.type === 'extra').length, wordWeaknesses:[...wordCounts.values()].map((x)=>({word:x.word,errors:x.errors,opportunities:x.opportunities,entered:[...x.entered]})).filter((x)=>x.errors>0) };
+  return { characters, words, incompleteWords, categories, attemptedCharacters: typed.length, unattemptedCharacters: Math.max(0, expected.length - lastAttempted), omittedWords: words.filter((x) => x.type === 'missing').length, extraWords: words.filter((x) => x.type === 'extra').length, wordWeaknesses:[...wordCounts.values()].map((x)=>({word:x.word,errors:x.errors,opportunities:x.opportunities,entered:[...x.entered]})).filter((x)=>x.errors>0) };
 }
