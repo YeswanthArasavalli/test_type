@@ -48,8 +48,10 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const applicable = completed.filter((r) => r.entryMetricsAvailable && r.metrics.entryEvents > 0);
  const eventDenominator = applicable.reduce((n,r) => n + r.metrics.entryEvents, 0);
  const correctEvents = applicable.reduce((n,r) => n + r.metrics.correctEntryEvents, 0);
- const typedChars = completed.reduce((n,r) => n + r.metrics.entered, 0);
- const correctChars = completed.reduce((n,r) => n + r.metrics.correct, 0);
+ const finalAnswerRecords = completed.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
+ const typedChars = finalAnswerRecords.reduce((n,r) => n + r.metrics.entered, 0);
+ const correctChars = finalAnswerRecords.reduce((n,r) => n + r.metrics.correct, 0);
+ const finalAnswerCharacters = finalAnswerRecords.reduce((n,r) => n + r.metrics.correct + r.metrics.incorrect, 0);
  const incorrectEvents = applicable.reduce((n,r) => n + r.metrics.incorrectEntryEvents, 0);
  const corrected = completed.reduce((n,r) => n + r.metrics.correctedMistakes, 0);
  const remaining = completed.reduce((n,r) => n + r.metrics.uncorrectedMistakes, 0);
@@ -62,8 +64,9 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
   const events = rows.reduce((n,r) => n + r.metrics.entryEvents, 0);
   const wrong = rows.reduce((n,r) => n + r.metrics.incorrectEntryEvents, 0);
   const correct = rows.reduce((n,r) => n + r.metrics.correctEntryEvents, 0);
-  const allEntered = items.reduce((n,r) => n + r.metrics.entered, 0);
-  const allCorrect = items.reduce((n,r) => n + r.metrics.correct, 0);
+  const finalRows = items.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
+  const allEntered = finalRows.reduce((n,r) => n + r.metrics.correct + r.metrics.incorrect, 0);
+  const allCorrect = finalRows.reduce((n,r) => n + r.metrics.correct, 0);
   return { date, sessions:items.length, minutes, averageSessionWpm:items.reduce((n,r) => n + r.metrics.netWpm,0)/items.length, weightedGrossWpm:minutes ? weighted / (minutes*60) : 0, historicalAccuracy:events ? correct/events*100 : null, historicalCoverage:rows.length, finalAccuracy:allEntered ? allCorrect/allEntered*100 : null, errorRate:events ? wrong/events*100 : null, correctionsPerMinute:minutes ? items.reduce((n,r) => n + r.metrics.correctedMistakes,0)/minutes : 0 };
  });
  const wpm = completed.map((r) => r.metrics.netWpm);const acc=completed.filter((r)=>r.metrics.entered>0).map((r)=>r.metrics.accuracy);
@@ -82,7 +85,7 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
   weightedGrossWpm:weightedSpeed, bestWpm:wpm.length ? Math.max(...wpm) : null,
   historicalAccuracy:eventDenominator ? correctEvents/eventDenominator*100 : null, historicalCoverage:applicable.length,
   historicalSessions:completed.filter((r) => r.entryMetricsAvailable).length,
-  finalAccuracy:typedChars ? correctChars/typedChars*100 : null, entered:typedChars, entryEvents:applicable.reduce((n,r) => n+r.metrics.entryEvents,0), incorrectEvents,
+  finalAccuracy:finalAnswerCharacters ? correctChars/finalAnswerCharacters*100 : null, entered:typedChars, entryEvents:applicable.reduce((n,r) => n+r.metrics.entryEvents,0), incorrectEvents,
   correctedMistakes:corrected, remainingMistakes:remaining, errorRate:eventDenominator ? incorrectEvents/eventDenominator*100 : null,
   correctionsPerMinute:duration ? corrected/(duration/60) : null, trend,
   examTrend,enduranceTrend,

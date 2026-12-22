@@ -23,6 +23,16 @@ describe('examination configuration and restrictions', () => {
   expect(examBlockedInput('insertFromPaste', genericExamConfiguration, false)).toBe(true);
   expect(examBlockedInput('historyUndo', genericExamConfiguration, false)).toBe(true);
  });
+ it('uses final-answer alignment for live targeted-drill prefixes', () => {
+  const target='memorandum; material record; measured amount; amendment Exact-word rehearsal: and.';
+  for(const answer of [target.slice(0,49),target.slice(0,55)]) {
+   const ledger=applyAnswerEdit('',answer,target,emptyTypingLedger);
+   const live=calculateMetrics(target,answer,30,ledger,true);
+   expect(live.accuracy).toBe(100);
+   expect(live.remainingMistakes).toBe(0);
+   expect(live.correctEntryEvents).toBe([...answer].length);
+  }
+ });
 });
 
 describe('training analysis', () => {
@@ -81,5 +91,21 @@ describe('training analysis', () => {
   const intervals = buildExamIntervals(samples, 90);
   expect(intervals.map((i) => i.endSecond)).toEqual([60, 90]); expect(intervals[1]!.grossWpm).toBe(60);
   expect(weightedIntervalWpm(intervals)).toBe(60.7); expect(performanceChange(intervals)).not.toBeNull();
+ });
+ it('reconciles every cumulative entry event across quiet intervals and a final flush', () => {
+  const ledger = (entryEvents:number, correctEntryEvents:number) => ({ entryEvents, correctEntryEvents, incorrectEntryEvents:entryEvents-correctEntryEvents, unresolvedErrors:[] });
+  const samples = [
+   { elapsedSeconds:0, ledger:ledger(0,0), answerLength:0, correct:0 },
+   { elapsedSeconds:60, ledger:ledger(120,120), answerLength:120, correct:120 },
+   { elapsedSeconds:120, ledger:ledger(120,120), answerLength:120, correct:120 },
+   { elapsedSeconds:180, ledger:ledger(300,298), answerLength:298, correct:298 },
+   { elapsedSeconds:300, ledger:ledger(777,776), answerLength:700, correct:699 },
+  ];
+  const intervals=buildExamIntervals(samples,300);
+  expect(intervals).toHaveLength(5);
+  expect(intervals.reduce((sum,row)=>sum+row.entryEvents,0)).toBe(777);
+  expect(intervals.reduce((sum,row)=>sum+row.correctEvents,0)).toBe(776);
+  expect(intervals.reduce((sum,row)=>sum+row.incorrectEvents,0)).toBe(1);
+  expect(intervals.slice(2).some((row)=>row.entryEvents>0)).toBe(true);
  });
 });
