@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
 
 const longAuditTitle = 'Assessment of a Disputed Service Record';
 const auditText = 'The Court, on 12 May, received two records.\nThe clerk filed the original.';
@@ -75,6 +76,37 @@ test('custom scoring charges a Backspace deletion exactly once', async ({page}) 
   await expect(page.locator('.p5-result')).toContainText('Corrected / uncorrected mistakes1 / 0');
   await expect(page.locator('.p5-result')).toContainText('Backspace actions1');
   await expect(page.locator('.p5-result')).toContainText('Deleted characters1');
+  const stored=await page.evaluate(()=>new Promise<{metrics:number;editing:number;score:number}>((resolve,reject)=>{const request=indexedDB.open('ap-typing-trainer');request.onsuccess=()=>{const read=request.result.transaction('exams','readonly').objectStore('exams').getAll();read.onsuccess=()=>{const record=read.result.at(-1);if(!record){reject(new Error('No examination was persisted'));return;}resolve({metrics:record.metrics.backspaceActions,editing:record.editing.backspaceActions,score:record.score.finalScore});};read.onerror=()=>reject(read.error);};request.onerror=()=>reject(request.error);}));
+  expect(stored).toEqual({metrics:1,editing:1,score:92});
+});
+
+test('Backspace action metrics include no-op, repeated, and middle-text edits', async ({page}) => {
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check(); await page.getByLabel('Backspace',{exact:true}).check(); await page.getByLabel('Text selection',{exact:true}).check();
+  await selectPassageByTitle(page,'Clear Communication'); await page.getByRole('button',{name:'Start examination'}).click();
+  const input=page.getByRole('textbox',{name:'Examination typing input'});
+  await input.press('Backspace');
+  await input.pressSequentially('AxyzB');
+  await input.press('Backspace'); await input.press('Backspace'); await expect(input).toHaveValue('Axy');
+  await input.evaluate((element)=>{element.focus();element.setSelectionRange(2,2);}); await input.press('Backspace');
+  await expect(input).toHaveValue('Ay');
+  await page.getByRole('button',{name:'Submit'}).click();
+  const stored=await page.evaluate(()=>new Promise<{answer:string;metrics:number;editing:number;deleted:number}>((resolve,reject)=>{const request=indexedDB.open('ap-typing-trainer');request.onsuccess=()=>{const read=request.result.transaction('exams','readonly').objectStore('exams').getAll();read.onsuccess=()=>{const record=read.result.at(-1);if(!record){reject(new Error('No examination was persisted'));return;}resolve({answer:record.answer,metrics:record.metrics.backspaceActions,editing:record.editing.backspaceActions,deleted:record.editing.deletedCharacters});};read.onerror=()=>reject(read.error);};request.onerror=()=>reject(request.error);}));
+  expect(stored).toEqual({answer:'Ay',metrics:4,editing:4,deleted:3});
+});
+
+test('saved practice metrics and edit summary share the observed Backspace count', async ({page}) => {
+  await page.goto('/');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Typing Practice'}).click();
+  const passage=page.getByLabel('Practice passage').locator('option').filter({hasText:'Clear Communication'}).first();
+  await page.getByLabel('Practice passage').selectOption(await passage.getAttribute('value') ?? '');
+  await page.getByRole('button',{name:'Begin practice'}).click();
+  const input=page.getByRole('textbox',{name:'Type the passage here'});
+  await input.pressSequentially('X'); await input.press('Backspace'); await input.pressSequentially('A');
+  await page.getByRole('button',{name:'Finish session'}).click();
+  const stored=await page.evaluate(()=>new Promise<{metrics:number;editing:number}>((resolve,reject)=>{const request=indexedDB.open('ap-typing-trainer');request.onsuccess=()=>{const read=request.result.transaction('sessions','readonly').objectStore('sessions').getAll();read.onsuccess=()=>{const record=read.result.at(-1);if(!record){reject(new Error('No practice session was persisted'));return;}resolve({metrics:record.backspaceActions,editing:record.editing.backspaceActions});};read.onerror=()=>reject(read.error);};request.onerror=()=>reject(request.error);}));
+  expect(stored).toEqual({metrics:1,editing:1});
 });
 
 test('custom scoring charges one deleted emoji grapheme once', async ({page}) => {
@@ -156,7 +188,7 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   await page.getByRole('button',{name:'Start accuracy attempt'}).click();
   await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
   await page.getByRole('button',{name:'Submit attempt'}).click();
-  await expect(page.getByText('Incomplete final word: attachments. / a')).toBeVisible();
+  await expect(page.getByText('Incomplete final word: attachments. / typed a / not typed ttachments.')).toBeVisible();
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
   await expect(page.locator('.p2-compare-table').first()).toContainText('punctuation');
   await expect(page.locator('.p2-compare-table').last()).not.toContainText('reader');
@@ -169,8 +201,74 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
   await page.clock.fastForward(60_500);
   await expect(page.getByRole('heading',{name:'Session results'})).toBeVisible();
-  await expect(page.getByText('Incomplete final word: attachments. / a')).toBeVisible();
+  await expect(page.getByText('Incomplete final word: attachments. / typed a / not typed ttachments.')).toBeVisible();
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
+});
+
+test('mistyped unfinished final word shows its unattempted suffix without a word penalty', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/');
+  const reference='The reader’s check includes attachments.';
+  const answer="The reader's check includes attache";
+  await addCustomPassage(page,'Phase 5I incomplete word',reference);
+  const start=async()=>{
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.getByLabel('Profile').selectOption('custom'); await page.getByLabel('Basis').selectOption('word-errors');
+    await page.getByLabel('Maximum marks').fill('100'); await page.getByLabel('Per incorrect word').fill('5');
+    await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check();
+    await selectPassageByTitle(page,'Phase 5I incomplete word'); await page.getByRole('button',{name:'Start examination'}).click();
+    await page.getByRole('textbox',{name:'Examination typing input'}).pressSequentially(answer);
+  };
+  await start(); await page.getByRole('button',{name:'Submit'}).click();
+  await expect(page.locator('.p5-result')).toContainText('Incomplete final word: attachments. / typed attache / not typed nts.');
+  await expect(page.locator('.p5-result')).not.toContainText('attachments. → attache (substitution)');
+  await expect(page.locator('.p5-result')).toContainText('100.00 / 100');
+
+  await page.getByRole('button',{name:'Return'}).click(); await start(); await page.clock.fastForward(60_500);
+  await expect(page.getByRole('heading',{name:'Session results'})).toBeVisible();
+  await expect(page.locator('.p5-result')).toContainText('Incomplete final word: attachments. / typed attache / not typed nts.');
+  await expect(page.locator('.p5-result')).not.toContainText('attachments. → attache (substitution)');
+  await expect(page.locator('.p5-result')).toContainText('100.00 / 100');
+});
+
+test('empty manual and timer-expired exams stay separate from completed performance totals', async ({page}) => {
+  await page.clock.install(); await page.goto('/');
+  const start=async()=>{
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check();
+    await page.getByRole('button',{name:'Start examination'}).click();
+  };
+  await start(); await page.getByRole('button',{name:'Submit'}).click();
+  await expect(page.getByRole('heading',{name:'Empty attempt'})).toBeVisible();
+  await expect(page.locator('.p2-head')).toContainText('excluded from completed performance totals');
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await start(); await page.clock.runFor(60_500);
+  await expect(page.getByRole('heading',{name:'Empty attempt'})).toBeVisible();
+  const records=await page.evaluate(()=>new Promise<Array<{status:string;answer:string;mode:string}>>((resolve,reject)=>{const request=indexedDB.open('ap-typing-trainer');request.onsuccess=()=>{const read=request.result.transaction('exams','readonly').objectStore('exams').getAll();read.onsuccess=()=>resolve(read.result.map((x)=>({status:x.status,answer:x.answer,mode:x.mode})));read.onerror=()=>reject(read.error);};request.onerror=()=>reject(request.error);}));
+  expect(records).toHaveLength(2); expect(records).toEqual([{status:'empty',answer:'',mode:'exam'},{status:'empty',answer:'',mode:'exam'}]);
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Dashboard'}).click();
+  await expect(page.locator('.p3-stats')).toContainText('TOTAL COMPLETED SESSIONS0');
+  await expect(page.locator('.p3-stats')).toContainText('2 empty attempts excluded');
+  await page.locator('.sidebar nav').getByRole('button',{name:'Practice History'}).click();
+  await expect(page.locator('.history-row')).toHaveCount(2); await expect(page.locator('.history-row').first()).toContainText('Empty attempt'); await expect(page.locator('.history-row').first()).toContainText('N/A');
+});
+
+test('navigation is discoverable and stays inside each required viewport', async ({page}) => {
+  await page.goto('/'); await mkdir('qa/evidence/phase5i-mobile-navigation',{recursive:true});
+  for(const [width,height] of [[320,700],[360,800],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    const menu=page.getByRole('button',{name:/^(Menu|Close menu)$/});
+    if(width<=760){await expect(menu).toBeVisible();await expect(page.locator('#main-navigation')).toBeHidden();if(width===320){await menu.focus();await page.keyboard.press('Enter');await expect(page.locator('#main-navigation')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#main-navigation')).toBeHidden();await expect(menu).toHaveAttribute('aria-expanded','false');}await menu.click();await expect(page.locator('#main-navigation')).toBeVisible();await expect(menu).toHaveAttribute('aria-expanded','true');}
+    else {await expect(menu).toBeHidden();await expect(page.locator('#main-navigation')).toBeVisible();}
+    const layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,navWidth:document.querySelector('#main-navigation')!.clientWidth,navScrollWidth:document.querySelector('#main-navigation')!.scrollWidth,buttons:[...document.querySelectorAll('#main-navigation button')].map((button)=>({left:button.getBoundingClientRect().left,right:button.getBoundingClientRect().right,label:button.innerText.trim()}))}));
+    expect(layout.document,`document overflow at ${width}px`).toBeLessThanOrEqual(width);
+    expect(layout.navScrollWidth,`navigation overflow at ${width}px`).toBeLessThanOrEqual(layout.navWidth);
+    expect(layout.buttons).toHaveLength(14); expect(layout.buttons.every((button)=>button.left>=0&&button.right<=width),`clipped navigation at ${width}px`).toBe(true);
+    await page.screenshot({path:`qa/evidence/phase5i-mobile-navigation/navigation-${width}.png`,fullPage:true});
+    if(width===390){await page.locator('#main-navigation').getByRole('button',{name:'Settings'}).click();await expect(page.locator('#main-navigation')).toBeHidden();await expect(page.locator('#main-navigation .nav-item').filter({hasText:'Settings'})).toHaveAttribute('aria-current','page');await expect(page.getByRole('button',{name:'Menu'})).toHaveAttribute('aria-expanded','false');}
+    else if(width<=760)await menu.click();
+  }
 });
 
 test('renders result symbols, missing markers, separators, arrows, and navigation as Unicode', async ({page}) => {

@@ -55,6 +55,8 @@ test('filters passages, saves settings, and adapts to a narrow viewport', async 
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByLabel(/Target speed/)).toHaveValue('55');
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
   await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
   expect(await page.locator('body').evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
 });

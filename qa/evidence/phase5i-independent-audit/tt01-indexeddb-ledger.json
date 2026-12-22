@@ -1,0 +1,63 @@
+{
+  "observedAt": "2026-12-22T08:26:21.153Z",
+  "url": "http://127.0.0.1:5173/",
+  "browser": "161.0.8219.4",
+  "scenario": "TT-01: X, Backspace, A; 100 marks; typing=1, corrected=2, Backspace=1, deleted char=4; entry-event basis",
+  "observed": {
+    "answer": "A",
+    "metrics": {
+      "entryEvents": 2,
+      "incorrectEntryEvents": 1,
+      "correctedMistakes": 1,
+      "backspaceActions": 0,
+      "deletedCharacters": 1
+    },
+    "editing": {
+      "backspaceActions": 1,
+      "deleteActions": 0,
+      "invalidKeyActions": 0,
+      "deletedCharacters": 1,
+      "selectionReplacements": 0,
+      "undoActions": 0,
+      "redoActions": 0
+    },
+    "score": {
+      "scoreAvailable": true,
+      "performanceEligible": false,
+      "grossScore": 100,
+      "characterErrorDeduction": 0,
+      "wordErrorDeduction": 0,
+      "typingMistakeDeduction": 1,
+      "invalidKeyDeduction": 0,
+      "invalidInputEvents": 0,
+      "invalidKeyActions": 0,
+      "typingMistakeEvents": 1,
+      "correctionDeduction": 2,
+      "backspaceDeduction": 1,
+      "deletedCharacterDeduction": 4,
+      "omittedWordDeduction": 0,
+      "extraWordDeduction": 0,
+      "totalDeductions": 8,
+      "finalScore": 92,
+      "maximumMarks": 100,
+      "scorePercentage": 92,
+      "formula": "100 − (1 Backspace actions × 1) − (1 typing mistakes × 1) − (0 invalid key actions × 0); additional deductions: 1 corrected × 2, 1 deleted characters × 4, 0 omitted words × 0, 0 extra words × 0; floor 0"
+    },
+    "profile": {
+      "id": "custom",
+      "name": "Custom practice profile",
+      "basis": "entry-events",
+      "maximumMarks": 100,
+      "characterPenalty": 0,
+      "wordPenalty": 0,
+      "correctedMistakePenalty": 2,
+      "backspacePenalty": 1,
+      "typingMistakePenalty": 1,
+      "invalidKeyPenalty": 0,
+      "deletedCharacterPenalty": 4,
+      "omittedWordPenalty": 0,
+      "extraWordPenalty": 0,
+      "scoreFloor": 0
+    }
+  }
+}

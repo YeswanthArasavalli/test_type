@@ -29,6 +29,12 @@ describe('analytics aggregation', () => {
   const exam:StoredExam={id:'same',status:'completed',startedAt:'2026-06-01T10:00:00Z',finishedAt:'2026-06-01T10:02:00Z',passageId:'p1',passageTitle:'exam',configuration:{durationMinutes:1},answer:'text',reason:'timer-expired',metrics:m,intervals:[],mode:'exam',weaknessSummary:[]};
   const rows=unifyRecords([session],[exam]);expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({type:'exam',passageTitle:'exam'});expect(aggregateAnalytics(rows).completed).toBe(1);
  });
+ it('keeps empty attempts visible while excluding them from completed performance aggregates',()=>{
+  const empty=record({id:'empty',type:'exam',status:'empty',durationSeconds:0,metrics:{...record({}).metrics,entered:0,correct:0,incorrect:0,entryEvents:0,correctEntryEvents:0,incorrectEntryEvents:0,netWpm:0,grossWpm:0,accuracy:0,activeSeconds:0}});
+  const rows=[empty];
+  expect(aggregateAnalytics(rows)).toMatchObject({records:1,completed:0,interrupted:0,empty:1,activeSeconds:0,bestWpm:null,finalAccuracy:null});
+  expect(filterAnalyticsRecords(rows,{period:'all',status:'empty'})).toEqual(rows);
+ });
  it('preserves a three-session legacy history without fabricating new score or edit fields',()=>{
   const metrics=record({entryMetricsAvailable:false,score:undefined,editing:undefined}).metrics;
   const sessions:Session[]=['legacy-1','legacy-2','legacy-3'].map((id,index)=>({...metrics,id,passageId:`p-${index+1}`,passageTitle:`Saved ${index+1}`,mode:'Practice' as const,completedAt:`2026-06-0${index+1}T10:00:00Z`,duration:120,entryMetricsAvailable:false}));

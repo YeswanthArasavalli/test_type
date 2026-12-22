@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applyAnswerEdit, calculateMetrics, compareAnswer, createTypingLedger, emptyTypingLedger, formatTime } from './engine';
+import { applyAnswerEdit, calculateMetrics, compareAnswer, createTypingLedger, emptyTypingLedger, formatTime, withCanonicalBackspaceActions } from './engine';
 
 describe('typing comparison', () => {
+  it('uses the observed Backspace action count consistently in final metrics', () => {
+    const ledger = withCanonicalBackspaceActions(createTypingLedger('A', 'A'), 1);
+    const result = calculateMetrics('A', 'A', 1, ledger, true);
+    expect(result.backspaceActions).toBe(1);
+    expect(ledger.editing?.backspaceActions).toBe(result.backspaceActions);
+  });
   it('matches spaces, punctuation, capitalization, and line breaks character by character', () => {
     const result = compareAnswer('Case, test!\nNext.', 'Case, test!\nNext.');
     expect(result.complete).toBe(true); expect(result.correct).toBe(17); expect(result.incorrect).toBe(0);

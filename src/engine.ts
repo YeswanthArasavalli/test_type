@@ -17,6 +17,9 @@ export type TypingEvent = { id: number; expected: string; entered: string; incor
 export type TypingLedger = { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number; unresolvedErrors: boolean[]; characterOpportunities?: CharacterOpportunity[]; errorObservations?: ErrorObservation[]; editing?: { backspaceActions: number; deleteActions: number; deletedCharacters: number; selectionReplacements: number }; events?: TypingEvent[]; currentEventIds?: number[]; nextEventId?: number };
 export type TextEdit = { start: number; end: number; inputType: string };
 export const emptyTypingLedger: TypingLedger = { entryEvents: 0, correctEntryEvents: 0, incorrectEntryEvents: 0, unresolvedErrors: [], characterOpportunities: [], errorObservations: [] };
+export function withCanonicalBackspaceActions(ledger: TypingLedger, backspaceActions: number): TypingLedger {
+  return { ...ledger, editing: { backspaceActions, deleteActions: ledger.editing?.deleteActions ?? 0, deletedCharacters: ledger.editing?.deletedCharacters ?? 0, selectionReplacements: ledger.editing?.selectionReplacements ?? 0 } };
+}
 const targetCharacterCache = new Map<string, string[]>();
 // The ES2023 browser baseline includes Intl.Segmenter. A code-point fallback
 // would silently overcount combining and joined emoji, so no lossy fallback is used.

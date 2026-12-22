@@ -1,6 +1,6 @@
 import { alignAttempt, alignOptimal, alignSequences } from './alignment';
 export type CharacterDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'transposition' | 'capitalization' | 'space' | 'punctuation' | 'number'; expectedIndex: number; typedIndex: number };
-export type WordDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'capitalization' | 'spacing' | 'transposition' | 'incomplete'; expectedIndex: number; typedIndex: number };
+export type WordDifference = { expected: string; typed: string; type: 'substitution' | 'missing' | 'extra' | 'capitalization' | 'spacing' | 'transposition' | 'incomplete'; expectedIndex: number; typedIndex: number; unattemptedSuffix?: string };
 export type MistakeAnalysis = { characters: CharacterDifference[]; words: WordDifference[]; incompleteWords?: WordDifference[]; categories: Record<string, number>; attemptedCharacters: number; unattemptedCharacters: number; omittedWords: number; extraWords: number; wordWeaknesses: Array<{ word: string; errors: number; opportunities: number; entered: string[] }> };
 function baseType(a: string, b: string): CharacterDifference['type'] {
   if (/\s/u.test(a) || /\s/u.test(b)) return 'space';
@@ -33,7 +33,8 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
     const expectedTokens = [...expectedText.matchAll(tokenPattern)];
     const partial = typedText && !/\s$/u.test(typedText) ? expectedTokens.find((match) => (match.index ?? 0) < typedText.length && (match.index ?? 0) + match[0].length > typedText.length) : undefined;
     const partialStart = partial?.index ?? typedText.length;
-    const incompleteWords: WordDifference[] = partial ? [{ expected:partial[0], typed:typedText.slice(partialStart), type:'incomplete', expectedIndex:expectedCodePointOffset(expectedText,partialStart), typedIndex:expectedCodePointOffset(typedText,partialStart) }] : [];
+    const partialEnd=partialStart+(partial?.[0].length??0), typedEnd=expectedCodePointOffset(expectedText,typedText.length), partialTokenEnd=expectedCodePointOffset(expectedText,partialEnd);
+    const incompleteWords: WordDifference[] = partial ? [{ expected:partial[0], typed:typedText.slice(partialStart), type:'incomplete', expectedIndex:expectedCodePointOffset(expectedText,partialStart), typedIndex:expectedCodePointOffset(typedText,partialStart), unattemptedSuffix:[...expectedText].slice(typedEnd,partialTokenEnd).join('') }] : [];
     return { characters, words:[], incompleteWords, categories, attemptedCharacters:typed.length, unattemptedCharacters:Math.max(0,expected.length-typed.length), omittedWords:0, extraWords:0, wordWeaknesses:[] };
   }
   if(characters.length===1&&/\s/u.test(characters[0]!.expected||characters[0]!.typed)){
@@ -49,12 +50,17 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   const wops = alignOptimal(expectedWords, typedWords, (a, b) => a === b, true).map(({kind, expectedIndex:ai, typedIndex:bi}) => ({kind, ai, bi}));
   const words: WordDifference[] = [];
   const incompleteWords: WordDifference[] = [];
+  const typedTokens=[...typedText.matchAll(tokenPattern)];
   const wordCounts = new Map<string,{word:string;errors:number;opportunities:number;entered:Set<string>}>();
   for (let n = 0; n < wops.length; n++) {
     const op = wops[n]!; if (op.kind === 'same') continue; const next = wops[n + 1];
     const expectedWord=expectedWords[op.ai]??'',typedWord=typedWords[op.bi]??'';
-    const partialFinalWord=op.bi===typedWords.length-1&&Boolean(typedWord)&&!/\s$/u.test(typedText)&&expectedWord.length>typedWord.length&&expectedWord.startsWith(typedWord);
-    if(partialFinalWord){const token=expectedTokens[op.ai];const typedToken=[...typedText.matchAll(tokenPattern)][op.bi];const expectedOffset=expectedCodePointOffset(expectedText,token?.index??0);const typedOffset=expectedCodePointOffset(typedText,typedToken?.index??0);incompleteWords.push({expected:expectedWord,typed:typedWord,type:'incomplete',expectedIndex:expectedOffset,typedIndex:typedOffset});continue;}
+    const token=expectedTokens[op.ai];const typedToken=typedTokens[op.bi];
+    const expectedStart=expectedCodePointOffset(expectedText,token?.index??0), typedStart=expectedCodePointOffset(typedText,typedToken?.index??0);
+    const expectedEnd=expectedStart+[...(token?.[0]??'')].length;
+    const unattemptedSuffix=[...expectedText].slice(Math.max(expectedStart,Math.min(lastAttempted,expectedEnd)),expectedEnd).join('');
+    const partialFinalWord=op.kind==='substitution'&&op.bi===typedWords.length-1&&Boolean(typedWord)&&!/\s$/u.test(typedText)&&unattemptedSuffix.length>0;
+    if(partialFinalWord){incompleteWords.push({expected:expectedWord,typed:typedWord,type:'incomplete',expectedIndex:expectedStart,typedIndex:typedStart,unattemptedSuffix});continue;}
     const punctuationOnly=op.kind==='substitution'&&expectedWord!==typedWord&&expectedWord.replace(/[^\p{L}\p{N}]/gu,'')===typedWord.replace(/[^\p{L}\p{N}]/gu,'');
     if(punctuationOnly){const key=expectedWord.toLocaleLowerCase();const row=wordCounts.get(key)??{word:expectedWord,errors:0,opportunities:0,entered:new Set<string>()};row.opportunities++;row.entered.add(typedWord);wordCounts.set(key,row);continue;}
     if (op.kind !== 'extra' && op.bi < typedWords.length) { const want=expectedWords[op.ai]!; const key=want.toLocaleLowerCase(); const row=wordCounts.get(key) ?? {word:want,errors:0,opportunities:0,entered:new Set<string>()};row.errors++;row.opportunities++;if(typedWords[op.bi])row.entered.add(typedWords[op.bi]!);wordCounts.set(key,row); }
@@ -67,7 +73,7 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   // Word anchors disambiguate omissions and substitutions. Rebuild differences
   // from anchored token pairs so one shifted word does not cascade into later
   // character or whitespace errors. A lone spacing error returns above.
-  const typedTokens=[...typedText.matchAll(tokenPattern)]; const originalCharacters=[...characters]; const repaired:CharacterDifference[]=[];
+  const originalCharacters=[...characters]; const repaired:CharacterDifference[]=[];
   const makeCodePointOffsets=(text:string)=>{const offsets=new Uint32Array(text.length+1);let unit=0,point=0;while(unit<text.length){offsets[unit]=point;const width=(text.codePointAt(unit)??0)>0xffff?2:1;if(width===2)offsets[unit+1]=point;unit+=width;point++;}offsets[text.length]=point;return offsets;};
   const expectedCodePointOffsets=makeCodePointOffsets(expectedText),typedCodePointOffsets=makeCodePointOffsets(typedText);
   const leftAnchor:boolean[]=[];let seenLeft=false;for(const op of wops){leftAnchor.push(seenLeft);if(op.kind==='same')seenLeft=true;}
