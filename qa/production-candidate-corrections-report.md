@@ -28,4 +28,4 @@ Browser tests use isolated Playwright contexts and synthetic IndexedDB records. 
 
 ## Remaining External Checks
 
-The local acceptance suite is green. The remote PR CI and Vercel preview still need to run after push; their status and preview readiness will be reported from the provider results. No production deployment or merge is authorized by this change.
+The local acceptance suite is green. PR #7 is open and unmerged; GitHub reports the Vercel check as successful and the preview deployment rows as Ready. The preview requires SSO, the Vercel connector denied deployment reads (403), and no Vercel CLI is installed, so E2E could not be run against the protected remote preview without creating a broadly shareable access link. Local production-preview E2E passed. No production deployment or merge was performed.
