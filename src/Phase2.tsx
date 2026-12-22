@@ -47,7 +47,9 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
  const lengthBounds = useMemo(() => lengthBand === '300-500' ? { minStandardizedWords: 300, maxStandardizedWords: 500 } : lengthBand === '600-900' ? { minStandardizedWords: 600, maxStandardizedWords: 900 } : lengthBand === '1000-1500' ? { minStandardizedWords: 1000, maxStandardizedWords: 1500 } : lengthBand === '1800+' ? { minStandardizedWords: 1800 } : lengthBand === 'Under 300' ? { maxStandardizedWords: 299.99 } : {}, [lengthBand]);
  const filteredPassages = useMemo(() => allPassages.filter((p) => { const words=standardizedWordCount(p.text), required=config.durationMinutes*speedFilter; return (categoryFilter==='All'||p.category===categoryFilter)&&(difficultyFilter==='All'||p.difficulty===difficultyFilter)&&words>=(lengthBounds.minStandardizedWords??0)&&words<=(lengthBounds.maxStandardizedWords??Infinity)&&(!suitableOnly||!examMode||words>=required); }), [allPassages,categoryFilter,difficultyFilter,lengthBounds,config.durationMinutes,speedFilter,suitableOnly,examMode]);
  const passageChoices = useMemo(() => filteredPassages.some((p) => p.id === passageId) ? filteredPassages : [allPassages.find((p) => p.id === passageId), ...filteredPassages].filter((p): p is Passage => Boolean(p)), [allPassages,filteredPassages, passageId]);
- const metrics = useMemo(() => calculateMetrics(passage.text, answer, elapsed, ledger), [passage, answer, elapsed, ledger]);
+ const metrics = useMemo(() => calculateMetrics(passage.text, answer, elapsed, ledger, true), [passage, answer, elapsed, ledger]);
+ const sampleStateRef = useRef({ ledger, answerLength: [...answer].length, correct: metrics.correct });
+ useEffect(() => { sampleStateRef.current = { ledger, answerLength: [...answer].length, correct: metrics.correct }; }, [ledger, answer, metrics.correct]);
  const weaknesses = useMemo(() => analyzeWeaknesses(passage.text, answer, 12, ledger), [passage.text, answer, ledger]);
  const recordedWeaknesses = useMemo(() => history.filter((r) => r.status === 'completed').flatMap((r) => r.weaknessSummary ?? []) as Weakness[], [history]);
  const drill = useMemo(() => makeDrill(recordedWeaknesses), [recordedWeaknesses]);
@@ -107,7 +109,7 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
   return () => { window.clearInterval(id); if (expiryId !== null) window.clearTimeout(expiryId); };
    }, [phase, startedAt, paused, actualConfig.durationMinutes, examMode, enduranceMode]);
  useEffect(() => { if (phase !== 'active') return; const listener = () => { if (startedAt !== null) setElapsed(Math.max(0, (Date.now() - startedAt) / 1000)); }; document.addEventListener('visibilitychange', listener); return () => document.removeEventListener('visibilitychange', listener); }, [phase, startedAt]);
- useEffect(() => { if (phase !== 'active' || paused) return; const id = window.setInterval(() => setSamples((x) => [...x, { elapsedSeconds: elapsed, ledger, answerLength: [...answer].length, correct: metrics.correct }]), 1000); return () => window.clearInterval(id); }, [phase, paused, elapsed, answer, ledger, metrics.correct]);
+ useEffect(() => { if (phase !== 'active' || paused || startedAt === null || !enduranceMode) return; const id = window.setInterval(() => setSamples((x) => [...x, { elapsedSeconds: Math.max(0, (Date.now() - startedAt) / 1000), ...sampleStateRef.current }]), 1000); return () => window.clearInterval(id); }, [phase, paused, startedAt, enduranceMode]);
 
   const finish = useCallback(async (reason: string, nextAnswer = answer, nextLedger = ledger) => {
   if (finalRef.current || startedAt === null) return; finalRef.current = true;
@@ -115,7 +117,7 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
   const finalLedger = withCanonicalBackspaceActions(reconcileTypingLedger(chosen.text, nextAnswer, nextLedger), editActionsRef.current.backspaceActions);
   const resultMetrics = calculateMetrics(chosen.text, nextAnswer, seconds, finalLedger, true);
   const lostSeconds = interruptionLoss(interruptionWindows, seconds);
-  const resultIntervals = enduranceMode ? buildExamIntervals(samples, Math.max(1, Math.ceil(seconds))) : [];
+  const resultIntervals = enduranceMode ? buildExamIntervals([...samples, { elapsedSeconds: seconds, ledger: finalLedger, answerLength: [...nextAnswer].length, correct: resultMetrics.correct }], Math.max(1, Math.ceil(seconds))) : [];
   const mistakeAnalysis = analyzeMistakes(chosen.text, nextAnswer);
   const scoringProfile = actualConfig.scoringProfile;
   const invalidInputEvents = countInvalidInputEvents(finalLedger.errorObservations ?? []);
@@ -145,7 +147,7 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
    });
    if (!acquired) { setSessionLocked(true); setNotice('Another tab owns the active session. Wait for it to finish or recover its saved draft.'); return; }
   }
-  const now = Date.now(); finalRef.current = false; undoRef.current = []; redoRef.current = []; editActionsRef.current = { backspaceActions:0, deleteActions:0, invalidKeyActions:0, undoActions:0, redoActions:0 }; pausedTotalRef.current=0; setAnswer(''); setLedger(emptyTypingLedger); setSamples([]); setElapsed(0); setSaved(null); setStartedAt(now); setPaused(false); pauseAtRef.current = null; setPhase('active');
+  const now = Date.now(); finalRef.current = false; undoRef.current = []; redoRef.current = []; editActionsRef.current = { backspaceActions:0, deleteActions:0, invalidKeyActions:0, undoActions:0, redoActions:0 }; pausedTotalRef.current=0; setAnswer(''); setLedger(emptyTypingLedger); setSamples([{ elapsedSeconds:0, ledger:emptyTypingLedger, answerLength:0, correct:0 }]); setElapsed(0); setSaved(null); setStartedAt(now); setPaused(false); pauseAtRef.current = null; setPhase('active');
   const draftId = crypto.randomUUID(); draftIdRef.current = draftId; localStorage.setItem('typing-active-exam-v1', JSON.stringify({ id:draftId, ownerId:ownerIdRef.current, heartbeatAt:Date.now(), closed:false, mode, passageId: chosen.id, startedAt: new Date(now).toISOString(), durationMinutes:actualConfig.durationMinutes, configuration: immutableExamSnapshot(actualConfig), targetSnapshot:{targetWpm,targetAccuracy}, pausedSeconds:0, answer:'', ledger:emptyTypingLedger, samples:[], elapsed:0, paused:false }));
   requestAnimationFrame(() => inputRef.current?.focus());
  }
@@ -156,7 +158,7 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
    const inputType = editRef.current?.inputType ?? '';
    if ((!actualConfig.allowBackspace && /delete.*backward/iu.test(inputType)) || (!actualConfig.allowDelete && /delete.*forward/iu.test(inputType)) || (!actualConfig.allowBackspace && !actualConfig.allowDelete && !inputType && next.length < answer.length)) safe = answer;
    if (!actualConfig.allowSelection && editRef.current && editRef.current.end > editRef.current.start) safe = answer;
-   if (actualConfig.maxWords && next.trim().split(/\s+/u).filter(Boolean).length > actualConfig.maxWords) safe = answer;
+    if (actualConfig.maxWords && next.trim().split(/\s+/u).filter(Boolean).length > actualConfig.maxWords) { safe = answer; setNotice(`Maximum word limit reached (${actualConfig.maxWords} ${actualConfig.maxWords === 1 ? 'word' : 'words'}).`); }
   }
   const nextLedger = applyAnswerEdit(answer, safe, chosen.text, ledger, editRef.current ?? undefined); editRef.current = null;
   if (examMode && safe !== answer) { undoRef.current.push({ answer, ledger }); redoRef.current = []; }

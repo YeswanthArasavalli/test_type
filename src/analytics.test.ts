@@ -5,12 +5,28 @@ import type { Session, StoredExam } from './storage';
 const record = (patch: Partial<AnalyticsRecord>): AnalyticsRecord => ({ id:'s1', passageId:'p1', passageTitle:'One', category:'Legal English', difficulty:'Advanced', type:'normal', status:'completed', startedAt:'2026-06-01T10:00:00.000Z', finishedAt:'2026-06-01T10:10:00.000Z', durationSeconds:600, entryMetricsAvailable:true, metrics:{ grossWpm:30,netWpm:27,accuracy:90,entered:300,correct:270,incorrect:30,correctedMistakes:5,remainingMistakes:4,errorPercentage:10,wordsTyped:60,entryEvents:300,correctEntryEvents:270,incorrectEntryEvents:30,historicalAccuracy:90,uncorrectedMistakes:4,completion:90,activeSeconds:600 }, ...patch });
 describe('analytics aggregation', () => {
  it('weights speed and accuracy by their actual denominators and excludes interrupted sessions', () => {
-  const a = record({id:'a',durationSeconds:60,metrics:{...record({}).metrics,grossWpm:60,netWpm:50,entryEvents:100,correctEntryEvents:90,incorrectEntryEvents:10,entered:100,correct:90,accuracy:90}});
-  const b = record({id:'b',durationSeconds:540,metrics:{...record({}).metrics,grossWpm:30,netWpm:25,entryEvents:900,correctEntryEvents:810,incorrectEntryEvents:90,entered:900,correct:810,accuracy:90}});
+  const a = record({id:'a',durationSeconds:60,metrics:{...record({}).metrics,grossWpm:60,netWpm:50,entryEvents:100,correctEntryEvents:90,incorrectEntryEvents:10,entered:100,correct:90,incorrect:10,accuracy:90}});
+  const b = record({id:'b',durationSeconds:540,metrics:{...record({}).metrics,grossWpm:30,netWpm:25,entryEvents:900,correctEntryEvents:810,incorrectEntryEvents:90,entered:900,correct:810,incorrect:90,accuracy:90}});
   const interrupted = record({id:'i',status:'interrupted',durationSeconds:600,metrics:{...record({}).metrics,entryEvents:10000,correctEntryEvents:0}});
   const stats = aggregateAnalytics([a,b,interrupted]);
   expect(stats.completed).toBe(2); expect(stats.interrupted).toBe(1); expect(stats.weightedGrossWpm).toBe(33);
   expect(stats.historicalAccuracy).toBe(90); expect(stats.finalAccuracy).toBe(90); expect(stats.entryEvents).toBe(1000);
+ });
+ it('aggregates final-answer accuracy from aligned character counts, not entry-event accuracy', () => {
+  const short = record({ id:'partial', finishedAt:'2026-06-12T10:10:00.000Z', metrics:{ ...record({}).metrics, entered:7, correct:7, incorrect:1, accuracy:87.5, entryEvents:7, correctEntryEvents:7, incorrectEntryEvents:0, historicalAccuracy:100 } });
+  const single = aggregateAnalytics([short]);
+  expect(single.finalAccuracy).toBe(87.5);
+  expect(single.historicalAccuracy).toBe(100);
+  expect(single.trend[0]?.finalAccuracy).toBe(87.5);
+  const longer = record({ id:'long', finishedAt:'2026-06-12T10:15:00.000Z', metrics:{ ...record({}).metrics, entered:40, correct:30, incorrect:10, accuracy:75 } });
+  const multiple = aggregateAnalytics([short, longer]);
+  expect(multiple.finalAccuracy).toBeCloseTo(37 / 48 * 100, 10);
+  expect(multiple.trend[0]?.finalAccuracy).toBeCloseTo(37 / 48 * 100, 10);
+ });
+ it('excludes records without a valid final-answer denominator from weighted accuracy', () => {
+  const unavailable = record({ id:'legacy-without-aligned-counts', metrics:{ ...record({}).metrics, entered:0, correct:0, incorrect:0, accuracy:90 } });
+  expect(aggregateAnalytics([unavailable]).finalAccuracy).toBeNull();
+  expect(aggregateAnalytics([record({ id:'valid' }), unavailable]).finalAccuracy).toBe(90);
  });
  it('marks event-based accuracy unavailable when only legacy rows lack event evidence', () => {
   const stats = aggregateAnalytics([record({entryMetricsAvailable:false})]);

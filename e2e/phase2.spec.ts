@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('generic exam config, hidden passage, restrictions, result snapshot, and reload persistence', async ({ page }) => {
   await page.clock.install();
@@ -61,6 +62,78 @@ test('generic exam config, hidden passage, restrictions, result snapshot, and re
   await expect(page.locator('.history-row')).toHaveCount(1);
 });
 
+test('accuracy interruptions retain their mode in history and analytics', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Accuracy Practice' }).click();
+  await page.getByRole('button', { name: 'Start accuracy attempt' }).click();
+  await page.getByRole('textbox', { name: 'Examination typing input' }).pressSequentially('Synthetic interrupted accuracy attempt');
+  await page.reload();
+  await page.getByRole('button', { name: 'Accuracy Practice' }).click();
+  await expect(page.getByRole('status')).toContainText('An interrupted session was recovered');
+  await page.getByRole('button', { name: 'Practice History' }).click();
+  await page.getByLabel('Session type').selectOption('Accuracy practice');
+  await expect(page.locator('.history-row')).toHaveCount(1);
+  await expect(page.locator('.history-row')).toContainText('Accuracy practice · Interrupted');
+  await page.getByLabel('Session type').selectOption('Interrupted examination');
+  await expect(page.locator('.history-row')).toHaveCount(0);
+  await page.locator('.sidebar nav').getByRole('button', { name: 'Analytics' }).click();
+  await page.getByLabel('Session type').selectOption('accuracy');
+  await page.getByLabel('Status').selectOption('interrupted');
+  await expect(page.getByText('Interrupted: 1')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All-time scores and editing' })).toBeVisible();
+});
+
+test('final-answer accuracy stays consistent in filtered summary and daily analytics', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('ap-typing-trainer');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = database.transaction('sessions', 'readwrite');
+    transaction.objectStore('sessions').put({
+      id: 'synthetic-final-accuracy-regression', passageId: 'custom-accuracy', passageTitle: 'Synthetic attachments prefix',
+      mode: 'Practice', completedAt: new Date().toISOString(), duration: 3, entryMetricsAvailable: true,
+      grossWpm: 21.4, netWpm: 18.7, accuracy: 87.5, entered: 7, correct: 7, incorrect: 1,
+      correctedMistakes: 0, remainingMistakes: 1, uncorrectedMistakes: 0, errorPercentage: 12.5,
+      wordsTyped: 1, completion: 50, activeSeconds: 3, entryEvents: 7, correctEntryEvents: 7,
+      incorrectEntryEvents: 0, historicalAccuracy: 100,
+    });
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    database.close();
+  });
+  await page.reload();
+  await page.locator('.sidebar nav').getByRole('button', { name: 'Analytics' }).click();
+  await page.getByLabel('Period').selectOption('all');
+  await page.getByLabel('Session type').selectOption('normal');
+  await page.getByLabel('Status').selectOption('completed');
+  await expect(page.locator('.p3-stat').filter({ hasText: 'FINAL-ANSWER ACCURACY' })).toContainText('87.5%');
+  await expect(page.locator('.p3-table').last().locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('.p3-table').last().locator('tbody tr')).toContainText('87.5%');
+  const summaryDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export summary CSV' }).click();
+  const summaryFile = await summaryDownload;
+  expect((await readFile(await summaryFile.path())).toString('utf8')).toContain('87.5');
+  await expect(page.getByRole('heading', { name: 'All-time scores and editing' })).toBeVisible();
+});
+
+test('examination word cap reports the rejection without accepting extra input', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await page.getByLabel('Maximum words').fill('2');
+  await page.getByRole('button', { name: 'Start examination' }).click();
+  const input=page.getByRole('textbox', { name: 'Examination typing input' });
+  await input.pressSequentially('one two three');
+  await expect(input).toHaveValue('one two ');
+  await expect(page.getByRole('status')).toContainText('Maximum word limit reached (2 words).');
+});
+
 test('corrected weaknesses personalize drills, accuracy compares attempts, endurance pauses, and print/mobile remain usable', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
@@ -118,9 +191,37 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.clock.fastForward(120_000);
   await expect(page.locator('.p2-active-head')).toContainText('04:00');
   await page.getByRole('button', { name: 'Resume' }).click();
-  await page.clock.fastForward(240_500);
+  const enduranceInput = page.getByRole('textbox', { name: 'Examination typing input' });
+  await enduranceInput.pressSequentially('def');
+  await page.clock.fastForward(60_500);
+  await enduranceInput.pressSequentially('ghi');
+  await page.clock.fastForward(60_500);
+  await enduranceInput.pressSequentially('jkl');
+  await page.clock.fastForward(60_500);
+  await enduranceInput.pressSequentially('mno');
+  await page.clock.fastForward(60_500);
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Performance intervals');
+  const enduranceRecord = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('ap-typing-trainer');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const records = await new Promise<Array<{ mode: string; status: string; metrics: { entryEvents: number; correctEntryEvents: number; incorrectEntryEvents: number }; intervals: Array<{ entryEvents: number; correctEvents: number; incorrectEvents: number }> }>>((resolve, reject) => {
+      const request = database.transaction('exams', 'readonly').objectStore('exams').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    database.close();
+    return records.find((record) => record.mode === 'endurance' && record.status === 'completed');
+  });
+  expect(enduranceRecord).toBeDefined();
+  expect(enduranceRecord!.intervals.reduce((total, interval) => total + interval.entryEvents, 0)).toBe(enduranceRecord!.metrics.entryEvents);
+  expect(enduranceRecord!.intervals.reduce((total, interval) => total + interval.correctEvents, 0)).toBe(enduranceRecord!.metrics.correctEntryEvents);
+  expect(enduranceRecord!.intervals.reduce((total, interval) => total + interval.incorrectEvents, 0)).toBe(enduranceRecord!.metrics.incorrectEntryEvents);
+  expect(enduranceRecord!.metrics.entryEvents).toBe(15);
+  expect(enduranceRecord!.intervals.slice(1).every((interval) => interval.entryEvents > 0)).toBe(true);
   await page.screenshot({ path: 'qa/phase2-evidence/08-endurance-results.png', fullPage: true });
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
   await page.getByLabel('Passage mode').selectOption('printed');
@@ -159,7 +260,9 @@ test('390-pixel viewport supports exam setup, accuracy, drills, endurance, resul
   await mobileNav('Targeted Drills'); await page.getByRole('button', { name:'Start drill' }).click();
   await page.getByRole('button', { name:'Submit attempt' }).click(); await expect(page.getByRole('heading', { name:'Empty attempt' })).toBeVisible();
   await mobileNav('Endurance Training'); await page.getByLabel('Minutes').selectOption('5');
-  await page.getByRole('button', { name:'Start endurance session' }).click(); await page.getByRole('button', { name:'Pause' }).click();
+  await page.getByRole('button', { name:'Start endurance session' }).click();
+  await page.getByRole('textbox', { name:'Examination typing input' }).fill('a');
+  await page.getByRole('button', { name:'Pause' }).click();
   await page.clock.fastForward(90_000); await page.getByRole('button', { name:'Resume' }).click(); await page.clock.fastForward(300_500);
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Performance intervals');
   await mobileNav('Practice History'); await expect(page.locator('.history-row')).toHaveCount(3);
