@@ -5,12 +5,13 @@ export function buildDailyPlan(input: { date: string; availableMinutes: number; 
  const budget = Math.max(10, Math.min(240, Math.round(input.availableMinutes)));
  const enough = input.summary.completed >= 3;
  const items: Array<Omit<PlanActivity,'id'>> = [];
+ const article = /^[aeiou]/i.test(input.difficulty.trim()) ? 'an' : 'a';
  const add = (title: string, kind: PlanActivity['kind'], minutes: number, reason: string, target?: string) => { if (minutes > 0) items.push({title,kind,minutes,reason,...(target ? {target} : {})}); };
  const warm = Math.max(3, Math.round(budget * .12));
  add('Controlled warm-up', 'warm-up', warm, 'Build a steady rhythm before timed work.');
  if (!enough) {
   add('Baseline accuracy assessment', 'accuracy', Math.max(4,Math.round(budget*.36)), 'History is limited; record a clean baseline before increasing speed.');
-  add('Advanced passage assessment', 'passage', Math.max(3,Math.round(budget*.34)), `Use a ${input.difficulty} passage to establish sustained accuracy and speed.`);
+  add('Advanced passage assessment', 'passage', Math.max(3,Math.round(budget*.34)), `Use ${article} ${input.difficulty} passage to establish sustained accuracy and speed.`);
   add('Review entry and final-answer errors', 'review', Math.max(2,budget-warm-items.reduce((n,x)=>n+x.minutes,0)), 'A short review identifies where the next plan should focus.');
  } else {
   const lowAccuracy = input.summary.finalAccuracy !== null && input.summary.finalAccuracy < input.targetAccuracy;
@@ -21,7 +22,7 @@ export function buildDailyPlan(input: { date: string; availableMinutes: number; 
   if (hasRecurring) add(`Targeted ${input.recurringWeaknesses[0]!.kind} drill`, 'drill', Math.max(3,Math.round(budget*.18)), `Recurring ${input.recurringWeaknesses[0]!.label} errors appear in ${input.recurringWeaknesses[0]!.opportunities} opportunities at ${input.recurringWeaknesses[0]!.rate.toFixed(1)}%.`, input.recurringWeaknesses[0]!.label);
   if (poorEndurance) add('Sustained endurance block', 'endurance', Math.max(5,Math.round(budget*.28)), 'Recent short-session speed is higher than your measured long-session speed; practise steady pacing.');
   else if (gapSpeed && !lowAccuracy) add('Timed speed practice', 'timed', Math.max(5,Math.round(budget*.28)), `Average recent speed is below your ${input.targetWpm} WPM target while accuracy is at target.`);
-  else if (!lowAccuracy && !hasRecurring) add('Advanced passage practice', 'passage', Math.max(5,Math.round(budget*.28)), `Maintain precision with a ${input.difficulty} passage and varied formal text.`);
+  else if (!lowAccuracy && !hasRecurring) add('Advanced passage practice', 'passage', Math.max(5,Math.round(budget*.28)), `Maintain precision with ${article} ${input.difficulty} passage and varied formal text.`);
   if (input.examDate) {
    const days = Math.ceil((Date.parse(`${input.examDate}T23:59:59`) - Date.now()) / 86_400_000);
    if (days >= 0 && days <= 30 && budget >= 30) add(`${input.examDuration}-minute examination simulation`, 'exam', Math.min(input.examDuration,Math.max(5,Math.floor(budget*.25))), 'Your configured examination date is within 30 days; rehearse the selected duration under restricted conditions.');
