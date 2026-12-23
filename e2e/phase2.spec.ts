@@ -173,7 +173,11 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   const drillText = (await page.locator('.p2-passage').textContent())!;
   await page.screenshot({ path: 'qa/phase2-evidence/06-personalized-drill.png', fullPage: true });
   await page.getByRole('button', { name: 'Start drill' }).click();
-  await page.getByRole('textbox', { name: 'Examination typing input' }).fill(drillText);
+  const personalizedInput = page.getByRole('textbox', { name: 'Examination typing input' });
+  await personalizedInput.fill(drillText.slice(0, 52));
+  await expect(page.locator('.p2-live')).toContainText('Final accuracy 100%');
+  await expect(page.locator('.p2-live')).toContainText('Remaining 0');
+  await personalizedInput.fill(drillText);
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
   await page.getByRole('button', { name:'Return' }).click(); await page.getByRole('button', { name:'Targeted Drills' }).click();
   await page.getByRole('button', { name:'Start drill' }).click(); await page.getByRole('textbox', { name:'Examination typing input' }).fill(drillText);

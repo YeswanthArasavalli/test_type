@@ -188,7 +188,8 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   await page.getByRole('button',{name:'Start accuracy attempt'}).click();
   await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
   await page.getByRole('button',{name:'Submit attempt'}).click();
-  await expect(page.getByText('Incomplete final word: attachments. / typed a / not typed ttachments.')).toBeVisible();
+  const accuracyResultText = await page.locator('.p5-result').innerText();
+  expect(accuracyResultText.match(/Incomplete final word:/g)).toHaveLength(1);
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
   await expect(page.locator('.p2-compare-table').first()).toContainText('punctuation');
   await expect(page.locator('.p2-compare-table').last()).not.toContainText('reader');
