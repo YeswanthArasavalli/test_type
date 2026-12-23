@@ -32,4 +32,6 @@ Responsive matrix exercised at 320, 360, 375, 390, 430, 767, 768, 769, 800, 820,
 
 ## Publication
 
-PR #7 remains the only PR. No merge or production deployment was performed. The local commit, remote branch head, and Vercel preview identity are recorded after publication below.
+- **Commit:** `eabf2383ed215d52a05244e708cda6329551ee8d`; pushed to `fix/production-candidate-corrections`. Remote branch head matches.
+- GitHub currently reports PR #7 **closed and merged** at `2026-12-22T18:30:00Z`, before this task's push. This task did not merge or deploy to production. The new commit is after that merge and is not part of the merged PR; no second PR was opened.
+- GitHub reports the Vercel check for this commit as successful, linking to deployment dashboard ID `3pBQjJdmQC2b93CfTimqnVyqyr4f`. Vercel's deployment/alias APIs returned 404 and the dashboard was inaccessible, so the deployment-specific preview hostname and source association could not be independently retrieved. No share link was created and the protected preview was not opened.
