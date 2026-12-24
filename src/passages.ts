@@ -69,8 +69,8 @@ export function filterExamPassages(options: { category?: string; difficulty?: st
  const required = Math.max(0, durationMinutes * targetWpm);
  return passages.filter((p) => { const words = standardizedWordCount(p.text); return (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) && words >= minStandardizedWords && words <= maxStandardizedWords && (!suitableOnly || words >= required); });
 }
-export function buildContinuousPassage(start: Passage) {
-  const base = phase1Passages.some((p) => p.id === start.id) ? phase1Passages : [start, ...phase1Passages];
-  const ordered = [start, ...base.filter((p) => p.id !== start.id)];
-  return { ...start, title: `${start.title} · continuous set`, text: ordered.map((p) => p.text).join('\n\n') };
+export function buildContinuousPassage(start: Passage, pool: Passage[] = passages) {
+  const ordered = [start, ...pool.filter((p) => p.id !== start.id)];
+  return { ...start, title: `${start.title} · continuous set`, text: ordered.map((p) => keyboardFriendlyPracticeText(p.text)).join('\n\n'), passageIds: ordered.map((p) => p.id) };
 }
+export function keyboardFriendlyPracticeText(text: string) { return text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"'); }

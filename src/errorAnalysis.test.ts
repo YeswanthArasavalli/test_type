@@ -77,6 +77,12 @@ describe('deterministic mistake alignment', () => {
     expect(result.words).toHaveLength(0);
     expect(result.wordWeaknesses).toHaveLength(0);
   });
+  it('keeps standalone punctuation visible as a character error without counting it as an extra word', () => {
+    const result = analyzeMistakes('The record is complete.', 'The record , is complete.');
+    expect(result.characters).toContainEqual(expect.objectContaining({ expected:'', typed:',', type:'punctuation' }));
+    expect(result.extraWords).toBe(0);
+    expect(result.words).toHaveLength(0);
+  });
   it('treats a mistyped final token with an untouched suffix as incomplete', () => {
     const result = analyzeMistakes('The file includes attachments.', 'The file includes attx');
     expect(result.incompleteWords).toContainEqual(expect.objectContaining({expected:'attachments.',typed:'attx',type:'incomplete',unattemptedSuffix:'chments.'}));

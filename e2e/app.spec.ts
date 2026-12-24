@@ -13,7 +13,7 @@ test('dashboard, practice correction, result history, and reload persistence', a
   await expect(input).toBeVisible();
   await input.pressSequentially('x'); await input.press('Backspace');
   await page.clock.fastForward(60_000);
-  const text = 'A clear message respects the reader’s time. State the purpose first, arrange each point in a useful order, and remove words that add no meaning. Before sending, check names, dates, figures, and attachments.';
+  const text = "A clear message respects the reader's time. State the purpose first, arrange each point in a useful order, and remove words that add no meaning. Before sending, check names, dates, figures, and attachments.";
   await input.fill(text);
   await expect(page.getByRole('heading', { name: 'Good work. Keep going.' })).toBeVisible();
   await expect(page.getByText('Single passage completed')).toBeVisible();
@@ -65,9 +65,10 @@ test('timed session offers pause, resume, and manual finish controls', async ({ 
   await page.goto('/');
   await page.getByRole('button', { name: 'Timed Tests' }).click();
   await page.getByLabel('Session length').selectOption('1');
-  await expect(page.getByText(/all 50 unique synthetic passages/)).toBeVisible();
+  await expect(page.getByText(/The selected passage runs first, followed by unique passages matching All \/ All/)).toBeVisible();
   await page.getByRole('button', { name: /Begin timed practice/ }).click();
-  await expect(page.locator('.typing-panel-head')).toContainText('of 22434');
+  const combinedLength = await page.locator('.typing-panel-head').innerText();
+  expect(Number(combinedLength.match(/of ([\d]+)/)?.[1])).toBeGreaterThan(22_434);
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
   await input.pressSequentially('The');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled();

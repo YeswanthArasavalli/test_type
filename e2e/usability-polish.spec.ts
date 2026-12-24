@@ -24,7 +24,7 @@ test('practice and timed setup filters retain valid selections and support mobil
 
       if (section === 'Timed Tests') {
         await page.getByLabel('Session length').selectOption('1');
-        await expect(page.getByText(/all 50 unique synthetic passages once/)).toBeVisible();
+        await expect(page.getByText(/selected passage runs first, followed by unique passages matching General English \/ Advanced/)).toBeVisible();
         const selectedTitle = await passage.locator('option:checked').evaluate((element) => element.textContent?.replace(/\s+[\u2014-]\s+.*$/, '') ?? '');
         await page.getByRole('button', { name: /Begin timed practice/ }).click();
         await expect(page.getByRole('heading', { name: selectedTitle })).toBeVisible();

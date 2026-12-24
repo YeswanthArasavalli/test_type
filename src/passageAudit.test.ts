@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inventoryPassages, nearDuplicatePairs, repeatedParagraphs, standardizedCharacters, standardizedWordCount } from './passageAudit';
-import { filterExamPassages, passages, phase1Passages } from './passages';
+import { buildContinuousPassage, filterExamPassages, keyboardFriendlyPracticeText, passages, phase1Passages } from './passages';
 
 const added = passages.filter((p) => Number(p.id.slice(2)) >= 51);
 const phase5 = passages.filter((p) => Number(p.id.slice(2)) >= 81);
@@ -57,5 +57,19 @@ describe('long-form passage inventory', () => {
   expect(result.every((p) => p.difficulty === 'Expert' && standardizedWordCount(p.text) >= 1800)).toBe(true);
   expect(15 * 60 * 5).toBe(4500);
   expect(filterExamPassages({ category:'Court Proceedings', suitableOnly:false }).some((p) => p.id === 'p-63')).toBe(true);
+ });
+ it('builds a unique continuous set from the complete filtered pool, starting with the selected added passage', () => {
+  const start = passages.find((p) => Number(p.id.slice(2)) >= 81 && p.difficulty === 'Expert')!;
+  const filtered = passages.filter((p) => p.difficulty === 'Expert' && p.category === start.category);
+  const run = buildContinuousPassage(start, [start, ...filtered.filter((p) => p.id !== start.id)]);
+  expect(run.passageIds[0]).toBe(start.id);
+  expect(run.passageIds).toHaveLength(filtered.length);
+  expect(new Set(run.passageIds).size).toBe(filtered.length);
+  expect(run.text.startsWith(start.text)).toBe(true);
+  expect(run.text).toContain(filtered[1]!.text);
+  expect(run.text).not.toContain(phase1Passages.find((p) => !filtered.some((x) => x.id === p.id))!.text);
+ });
+ it('maps curly quotes and apostrophes to standard keyboard punctuation for practice', () => {
+  expect(keyboardFriendlyPracticeText('The candidate’s “record”')).toBe('The candidate\'s "record"');
  });
 });
