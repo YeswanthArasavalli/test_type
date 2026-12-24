@@ -69,8 +69,18 @@ export function filterExamPassages(options: { category?: string; difficulty?: st
  const required = Math.max(0, durationMinutes * targetWpm);
  return passages.filter((p) => { const words = standardizedWordCount(p.text); return (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) && words >= minStandardizedWords && words <= maxStandardizedWords && (!suitableOnly || words >= required); });
 }
-export function buildContinuousPassage(start: Passage) {
-  const base = phase1Passages.some((p) => p.id === start.id) ? phase1Passages : [start, ...phase1Passages];
-  const ordered = [start, ...base.filter((p) => p.id !== start.id)];
-  return { ...start, title: `${start.title} · continuous set`, text: ordered.map((p) => p.text).join('\n\n') };
+export function buildContinuousPassage(start: Passage, pool: Passage[] = passages) {
+  const unique = [...new Map(pool.filter((p) => p.id !== start.id).map((p) => [p.id, p])).values()];
+  const preferred = unique.filter((p) => p.category === start.category && p.difficulty === start.difficulty);
+  const remaining = unique.filter((p) => p.category !== start.category || p.difficulty !== start.difficulty);
+  const ordered = [start, ...preferred, ...remaining];
+  let cursor = 0;
+  const passageBoundaries = ordered.map((p, index) => {
+    const text = keyboardFriendlyPracticeText(p.text);
+    const boundary = { id: p.id, title: p.title, start: cursor, end: cursor + text.length };
+    cursor = boundary.end + (index < ordered.length - 1 ? 2 : 0);
+    return boundary;
+  });
+  return { ...start, title: `${start.title} · continuous set`, text: ordered.map((p) => keyboardFriendlyPracticeText(p.text)).join('\n\n'), passageIds: ordered.map((p) => p.id), passageBoundaries };
 }
+export function keyboardFriendlyPracticeText(text: string) { return text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"'); }

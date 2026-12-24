@@ -27,7 +27,9 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
     else if (op.kind === 'extra') characters.push({ expected: '', typed: typed[op.bi]!, type: 'extra', expectedIndex: op.ai, typedIndex: op.bi });
     else characters.push({ expected: expected[op.ai]!, typed: typed[op.bi]!, type: baseType(expected[op.ai]!, typed[op.bi]!), expectedIndex: op.ai, typedIndex: op.bi });
   }
-  const tokenPattern = /\S+/gu;
+  // Punctuation remains in character alignment, but punctuation-only tokens
+  // (for example a stray comma) are not standalone word omissions/extras.
+  const tokenPattern = /(?=[^\s]*[\p{L}\p{N}])[^\s]+/gu;
   if (expectedText.startsWith(typedText)) {
     const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));
     const expectedTokens = [...expectedText.matchAll(tokenPattern)];
@@ -43,7 +45,7 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   }
   const expectedTokens = [...expectedText.matchAll(tokenPattern)];
   const lastAttempted = ops.reduce((latest, op) => op.bi < typed.length ? Math.max(latest, op.ai + 1) : latest, 0);
-  const typedWords = typedText.match(/\S+/gu) ?? [];
+  const typedWords = typedText.match(tokenPattern) ?? [];
   // Include enough expected text to realign short omitted/extra words, but
   // keep the word window tied to the furthest aligned attempted character.
   const expectedWords = expectedTokens.filter((match) => (match.index ?? 0) < lastAttempted + 32).map((match) => match[0]);
@@ -128,7 +130,7 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
   // counts one separator with each inserted or omitted word when present.
   const structuralWordEdits=words.filter((x)=>x.type==='extra'||x.type==='missing');
   if(!structuralWordEdits.length){
-    for(const item of originalCharacters.filter((x)=>x.type==='space'||x.type==='missing'&&/\s/u.test(x.expected)||x.type==='extra'&&/\s/u.test(x.typed)))if(!repaired.some((x)=>x.type===item.type&&x.expectedIndex===item.expectedIndex&&x.typedIndex===item.typedIndex))repaired.push(item);
+    for(const item of originalCharacters.filter((x)=>x.type==='space'||x.type==='punctuation'||x.type==='number'||x.type==='missing'&&/\s/u.test(x.expected)||x.type==='extra'&&/\s/u.test(x.typed)))if(!repaired.some((x)=>x.type===item.type&&x.expectedIndex===item.expectedIndex&&x.typedIndex===item.typedIndex))repaired.push(item);
   }else for(const word of structuralWordEdits){
     const expectedToken=expectedTokens[word.expectedIndex],typedToken=typedTokens[word.typedIndex];
     if(word.type==='extra'&&typedToken){
@@ -139,6 +141,12 @@ export function analyzeMistakes(expectedText: string, typedText: string) {
       if(separatorIndex>=0){const expectedIndex=expectedCodePointOffset(expectedText,separatorIndex);const typedIndex=expectedCodePointOffset(typedText,typedToken?.index??typedText.length);if(!repaired.some((x)=>x.type==='missing'&&/\s/u.test(x.expected)&&Math.abs(x.expectedIndex-expectedIndex)<=1))repaired.push({expected:' ',typed:'',type:'missing',expectedIndex,typedIndex});}
     }
   }
+  repaired.sort((a,b)=>a.typedIndex-b.typedIndex||a.expectedIndex-b.expectedIndex);
+  for(let index=repaired.length-1;index>=0;index--){const item=repaired[index]!;const spuriousExtra=item.type==='extra'&&wops.some((op)=>op.kind==='same'&&typedTokens[op.bi]&&item.typedIndex>=expectedCodePointOffset(typedText,typedTokens[op.bi]!.index??0)&&item.typedIndex<expectedCodePointOffset(typedText,(typedTokens[op.bi]!.index??0)+typedTokens[op.bi]![0].length));if(spuriousExtra)repaired.splice(index,1);}
+  const standalonePunctuation = (text:string) => [...text.matchAll(/(?<!\S)[^\s\p{L}\p{N}]+(?=\s|$)/gu)].map((match)=>({text:match[0],index:match.index??0}));
+  const expectedPunctuation=standalonePunctuation(expectedText).filter((item)=>expectedCodePointOffset(expectedText,item.index)<lastAttempted), typedPunctuation=standalonePunctuation(typedText);
+  for(const token of typedPunctuation){if(expectedPunctuation.some((item)=>item.text===token.text&&Math.abs(item.index-token.index)<3))continue;[...token.text].forEach((char,index)=>{const typedIndex=expectedCodePointOffset(typedText,token.index)+index;for(let i=repaired.length-1;i>=0;i--)if(repaired[i]!.typedIndex===typedIndex)repaired.splice(i,1);repaired.push({expected:'',typed:char,type:'punctuation',expectedIndex:expectedCodePointOffset(expectedText,Math.min(token.index,expectedText.length)),typedIndex});});}
+  for(const token of expectedPunctuation){if(typedPunctuation.some((item)=>item.text===token.text&&Math.abs(item.index-token.index)<3))continue;[...token.text].forEach((char,index)=>{const expectedIndex=expectedCodePointOffset(expectedText,token.index)+index;if(!repaired.some((item)=>item.expectedIndex===expectedIndex))repaired.push({expected:char,typed:'',type:'punctuation',expectedIndex,typedIndex:expectedCodePointOffset(typedText,Math.min(token.index,typedText.length))});});}
   repaired.sort((a,b)=>a.typedIndex-b.typedIndex||a.expectedIndex-b.expectedIndex);
   characters.splice(0,characters.length,...repaired);
   const categories = Object.fromEntries([...new Set(characters.map((x) => x.type))].map((type) => [type, characters.filter((x) => x.type === type).length]));

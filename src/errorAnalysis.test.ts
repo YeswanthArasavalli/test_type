@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeMistakes } from './errorAnalysis';
+import { buildContinuousPassage, passages } from './passages';
 
 describe('deterministic mistake alignment', () => {
   it('localizes an omitted character without cascading later characters', () => {
@@ -76,6 +77,23 @@ describe('deterministic mistake alignment', () => {
     expect(result.characters).toContainEqual(expect.objectContaining({ expected:'’', typed:"'", type:'punctuation' }));
     expect(result.words).toHaveLength(0);
     expect(result.wordWeaknesses).toHaveLength(0);
+  });
+  it('keeps standalone punctuation visible as a character error without counting it as an extra word', () => {
+    const result = analyzeMistakes('The record is complete.', 'The record , is complete.');
+    expect(result.characters).toContainEqual(expect.objectContaining({ expected:'', typed:',', type:'punctuation' }));
+    expect(result.extraWords).toBe(0);
+    expect(result.words).toHaveLength(0);
+  });
+  it('does not reconcile standalone punctuation in the unattempted suffix of a full continuous library reference', () => {
+    const run=buildContinuousPassage(passages[0]!);
+    expect(run.passageIds).toHaveLength(350);
+    const reference=`${run.text}\n\n, and continue.`;
+    const result=analyzeMistakes(reference,`X`);
+    const attemptedOnly=analyzeMistakes(reference[0]!,`X`);
+    expect(result.characters).toHaveLength(1);
+    expect(result.words).toEqual(attemptedOnly.words);
+    expect(result.omittedWords).toBe(attemptedOnly.omittedWords);
+    expect(result.extraWords).toBe(attemptedOnly.extraWords);
   });
   it('treats a mistyped final token with an untouched suffix as incomplete', () => {
     const result = analyzeMistakes('The file includes attachments.', 'The file includes attx');

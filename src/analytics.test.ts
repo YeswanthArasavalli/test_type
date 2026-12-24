@@ -39,6 +39,17 @@ describe('analytics aggregation', () => {
   expect(stats.scoreProfiles).toHaveLength(2);
   expect(stats.editingSummary).toMatchObject({ availableSessions:1, backspaceActions:2, deleteActions:1, deletedCharacters:3 });
  });
+ it('keeps unscored practice records and editing totals while excluding them from scored-performance averages', () => {
+  const unscored=record({id:'unscored',scoringProfileId:'no-penalty',scoringProfileName:'Practice: no penalties',durationSeconds:120,metrics:{...record({}).metrics,grossWpm:90,netWpm:80,accuracy:99,entered:100,correct:99,incorrect:1},score:{grossScore:100,characterErrorDeduction:0,wordErrorDeduction:0,typingMistakeDeduction:0,invalidKeyDeduction:0,correctionDeduction:0,backspaceDeduction:0,deletedCharacterDeduction:0,omittedWordDeduction:0,extraWordDeduction:0,totalDeductions:0,finalScore:100,maximumMarks:100,scorePercentage:100,formula:'unscored'},editing:{backspaceActions:2,deleteActions:1,deletedCharacters:2,selectionReplacements:0,undoActions:0,redoActions:0}});
+  const scored=record({id:'scored',scoringProfileId:'standard',scoringProfileName:'Standard',durationSeconds:60,metrics:{...record({}).metrics,grossWpm:40,netWpm:30,accuracy:80,entered:20,correct:16,incorrect:4}});
+  const stats=aggregateAnalytics([unscored,scored]);
+  expect(stats).toMatchObject({records:2,completed:2,activeSeconds:180,averageSessionWpm:30,weightedGrossWpm:40,finalAccuracy:80,bestWpm:30});
+  expect(stats.editingSummary).toMatchObject({backspaceActions:2,deleteActions:1,deletedCharacters:2});
+  expect(stats.scoreProfiles.map((x)=>x.id)).not.toContain('no-penalty');
+  const onlyUnscored=aggregateAnalytics([unscored]);
+  expect(onlyUnscored).toMatchObject({records:1,completed:1,activeSeconds:120,averageSessionWpm:null,weightedGrossWpm:null,finalAccuracy:null});
+  expect(onlyUnscored.editingSummary.backspaceActions).toBe(2);
+ });
  it('deduplicates stable IDs across session and examination stores',()=>{
   const m=record({id:'same'}).metrics;
   const session:Session={...m,id:'same',passageId:'p1',passageTitle:'session',mode:'Practice',completedAt:'2026-06-01T10:01:00Z',duration:60};
@@ -50,6 +61,14 @@ describe('analytics aggregation', () => {
   const rows=[empty];
   expect(aggregateAnalytics(rows)).toMatchObject({records:1,completed:0,interrupted:0,empty:1,activeSeconds:0,bestWpm:null,finalAccuracy:null});
   expect(filterAnalyticsRecords(rows,{period:'all',status:'empty'})).toEqual(rows);
+ });
+ it('keeps an empty normal practice history record without counting a completed performance session',()=>{
+  const metrics={...record({}).metrics,entered:0,correct:0,incorrect:0,entryEvents:0,correctEntryEvents:0,incorrectEntryEvents:0,netWpm:0,grossWpm:0,accuracy:0,activeSeconds:0};
+  const session:Session={...metrics,id:'empty-practice',passageId:'p1',passageTitle:'Unstarted',mode:'Practice',completedAt:'2026-06-01T10:00:00Z',duration:0,scoringProfile:{id:'no-penalty',name:'Practice: no penalties',basis:'character-errors',maximumMarks:100,characterPenalty:0,wordPenalty:0,correctedMistakePenalty:0,backspacePenalty:0,typingMistakePenalty:0,invalidKeyPenalty:0,deletedCharacterPenalty:0,omittedWordPenalty:0,extraWordPenalty:0,scoreFloor:0},entryMetricsAvailable:true};
+  const rows=unifyRecords([session],[]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({status:'empty',metrics:{entered:0},scoringProfileId:'no-penalty'});
+  expect(aggregateAnalytics(rows)).toMatchObject({records:1,completed:0,empty:1,activeSeconds:0,averageSessionWpm:null,bestWpm:null,finalAccuracy:null});
  });
  it('preserves a three-session legacy history without fabricating new score or edit fields',()=>{
   const metrics=record({entryMetricsAvailable:false,score:undefined,editing:undefined}).metrics;

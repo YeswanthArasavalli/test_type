@@ -14,10 +14,12 @@ describe('passage library', () => {
     expect(filterPassages('All', 'All', 'Long').length).toBeGreaterThan(0);
     expect(passages.filter((p) => p.text.includes('\n\n')).length).toBeGreaterThanOrEqual(5);
   });
-  it('offers a unique continuous set long enough for a 30-minute session at 75 WPM', () => {
+  it('offers the complete unique passage library as a continuous set for long timed sessions', () => {
     const run = buildContinuousPassage(passages[0]);
     expect(run.text.length).toBeGreaterThanOrEqual(5 * 75 * 30);
-    expect(phase1Passages.every((p) => run.text.split(p.text).length - 1 === 1)).toBe(true);
+    expect(run.passageIds).toHaveLength(passages.length);
+    expect(new Set(run.passageIds).size).toBe(passages.length);
+    expect(run.text).toContain(passages.find((p) => Number(p.id.slice(2)) >= 81)!.text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"').slice(0, 80));
     expect(run.title).toContain('continuous set');
   });
 });
