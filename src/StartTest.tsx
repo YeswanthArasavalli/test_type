@@ -18,15 +18,12 @@ export default function StartTest({ page, settings, onStart, onLibrary }: {
   const [category, setCategory] = useState('All');
   const [difficulty, setDifficulty] = useState('All');
   const [profileId, setProfileId] = useState(page === 'Timed Tests' ? 'standard' : 'no-penalty');
-  const [expandPool, setExpandPool] = useState(false);
   const [custom, setCustom] = useState<ScoringProfile>({ ...standardProfile, id: 'custom', name: 'Custom' });
   const choices = useMemo(() => filterPassages(category, difficulty), [category, difficulty]);
   const passage = choices.find((item) => item.id === passageId) ?? choices[0] ?? null;
-  const requiredCharacters = minutes * settings.targetWpm * 5;
   const filteredPool = passage ? [passage, ...choices.filter((item) => item.id !== passage.id)] : [];
   const filteredCharacters = filteredPool.reduce((total, item) => total + item.text.length, 0);
-  const needsExpansion = minutes > 0 && filteredCharacters < requiredCharacters;
-  const pool = needsExpansion && expandPool ? [passage!, ...passages.filter((item) => item.id !== passage?.id)] : filteredPool;
+  const pool = passage ? [passage, ...passages.filter((item) => item.id !== passage.id)] : [];
   const activeProfile = profileId === 'standard' ? standardProfile : profileId === 'competitive' ? competitiveProfile : profileId === 'extreme' ? extremeProfile : profileId === 'custom' ? normalizeScoringProfile(custom) : noPenaltyProfile;
 
   const changeCategory = (value: string) => {
@@ -59,7 +56,7 @@ export default function StartTest({ page, settings, onStart, onLibrary }: {
     {profileId === 'no-penalty' && <p className="continuous-note">Unscored practice: errors are shown for learning, but no performance score is earned.</p>}
     {profileId !== 'no-penalty' && <p className="continuous-note">Invalid key actions count non-repeating F1–F12 presses. Navigation and modifier keys are permitted. A non-letter symbol typed where a letter is expected is counted once as invalid input.</p>}
     {profileId === 'custom' && <div className="start-filter-grid"><label>Scoring basis<select value={custom.basis} onChange={(e) => setCustom((p) => ({ ...p, basis: e.target.value as ScoringProfile['basis'] }))}><option value="entry-events">Entry events</option><option value="character-errors">Character errors</option><option value="word-errors">Word errors</option></select></label><label>Maximum marks<input type="number" min="1" step="1" value={custom.maximumMarks} onChange={(e) => setCustom((p) => ({ ...p, maximumMarks: Number(e.target.value), id:'custom', name:'Custom' }))}/></label>{(['characterPenalty','wordPenalty','correctedMistakePenalty','backspacePenalty','typingMistakePenalty','invalidKeyPenalty','deletedCharacterPenalty','omittedWordPenalty','extraWordPenalty'] as const).map((key) => <label key={key}>{key.replace(/([A-Z])/g, ' $1')}<input type="number" min="0" step="0.25" value={custom[key]} onChange={(e) => setCustom((p) => ({ ...p, [key]: Number(e.target.value), id: 'custom', name: 'Custom' }))}/></label>)}<label><input type="checkbox" checked={custom.scoreFloor !== null} onChange={(e) => setCustom((p) => ({ ...p, scoreFloor: e.target.checked ? 0 : null, id:'custom', name:'Custom' }))}/>Apply zero score floor</label></div>}
-    {minutes > 0 && <><p className="continuous-note">The selected passage runs first, followed by unique passages matching {category} / {difficulty}. At {settings.targetWpm} WPM, this duration needs about {requiredCharacters.toLocaleString()} characters. The current pool has {filteredCharacters.toLocaleString()} characters across {filteredPool.length} passages.</p>{needsExpansion && <label className="continuous-note"><input type="checkbox" checked={expandPool} onChange={(e) => setExpandPool(e.target.checked)}/> Expand to all categories and difficulties ({passages.length} unique passages) so the timer has more material.</label>}</>}
+    {minutes > 0 && <p className="continuous-note">The selected passage runs first, followed by unused passages in the same category and difficulty. When those run out, the session continues through unused passages from the rest of the {passages.length}-passage library. Passage text is not repeated. The timer, answer, metrics, and scoring evidence continue across passage boundaries until time expires or all unique material is exhausted. The filtered group currently contains {filteredPool.length} passages ({filteredCharacters.toLocaleString()} characters); the full library is available automatically.</p>}
     <button className="primary-btn wide-btn" disabled={!passage} onClick={() => { if (passage) onStart(passage, minutes, activeProfile, pool); }}>Begin {minutes ? 'timed practice' : 'practice'} <span>→</span></button>
     <button className="text-link center-link" onClick={onLibrary}>Browse the passage library <span>→</span></button>
   </div><div className="start-preview">{passage ? <>

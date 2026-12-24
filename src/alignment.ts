@@ -53,6 +53,8 @@ export function alignOptimal<T>(expected:T[], typed:T[], equal:(a:T,b:T)=>boolea
 
 export function alignAttemptFast(expectedText:string,typedText:string){const expected=[...expectedText],typed=[...typedText];const lookAhead=typed.length<16?1:128;const window=expected.slice(0,Math.min(expected.length,typed.length+lookAhead));return{expected,typed,window,operations:alignSequences(window,typed,(a,b)=>a===b)};}
 
+export function alignedReferenceCursor(expectedText:string,typedText:string){const {operations,typed}=alignAttemptFast(expectedText,typedText);return operations.reduce((cursor,operation)=>operation.kind==='extra'||operation.typedIndex>=typed.length?cursor:Math.max(cursor,operation.expectedIndex+1),0);}
+
 export function alignAttempt(expectedText: string, typedText: string, preferMissing = false) {
   const expected = [...expectedText], typed = [...typedText];
   const lookAhead = typed.length < 16 ? 1 : 128;
