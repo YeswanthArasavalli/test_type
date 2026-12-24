@@ -34,7 +34,6 @@ async function crossNextBoundary(page: Page, passageId: string, includeBoundaryE
   else await input.fill(target);
   await expect(page.locator('.current-passage')).toHaveAttribute('data-current-passage-id', next.id);
   await expect(input).toHaveValue(entered);
-  console.log(`[rendered boundary] ${start.id} -> ${next.id}; answer chars ${entered.length}; timer ${await page.locator('.live-stats strong').first().textContent()}; metrics ${await page.locator('.metric-strip').textContent()}`);
   return { run, next, answer: entered };
 }
 

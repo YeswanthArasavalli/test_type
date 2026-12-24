@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 test('captures desktop QA evidence for dashboard, expert practice, result, and history', async ({ page }) => {
   await page.clock.install();
-  const evidence = path.join(process.cwd(), 'qa', 'evidence');
+  const evidence = path.join(process.cwd(), 'test-results', 'qa-evidence', 'phase1');
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto('/');

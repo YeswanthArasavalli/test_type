@@ -89,7 +89,7 @@ test('Backspace action metrics include no-op, repeated, and middle-text edits', 
   await input.press('Backspace');
   await input.pressSequentially('AxyzB');
   await input.press('Backspace'); await input.press('Backspace'); await expect(input).toHaveValue('Axy');
-  await input.evaluate((element)=>{element.focus();element.setSelectionRange(2,2);}); await input.press('Backspace');
+  await input.evaluate((element)=>{(element as HTMLInputElement).focus();(element as HTMLInputElement).setSelectionRange(2,2);}); await input.press('Backspace');
   await expect(input).toHaveValue('Ay');
   await page.getByRole('button',{name:'Submit'}).click();
   const stored=await page.evaluate(()=>new Promise<{answer:string;metrics:number;editing:number;deleted:number}>((resolve,reject)=>{const request=indexedDB.open('ap-typing-trainer');request.onsuccess=()=>{const read=request.result.transaction('exams','readonly').objectStore('exams').getAll();read.onsuccess=()=>{const record=read.result.at(-1);if(!record){reject(new Error('No examination was persisted'));return;}resolve({answer:record.answer,metrics:record.metrics.backspaceActions,editing:record.editing.backspaceActions,deleted:record.editing.deletedCharacters});};read.onerror=()=>reject(read.error);};request.onerror=()=>reject(request.error);}));
@@ -156,16 +156,16 @@ test('browser Backspace counts the requested Unicode grapheme fixtures', async (
   let expectedDeleted=0;
   for(const [text,count] of cases){
     await input.fill(text);
-    await input.evaluate((element)=>element.setSelectionRange(0,element.value.length));
+    await input.evaluate((element)=>(element as HTMLInputElement).setSelectionRange(0,(element as HTMLInputElement).value.length));
     await input.press('Backspace');
     await expect(input).toHaveValue('');
     expectedDeleted+=count;
   }
   await input.fill('A👨‍👩‍👧‍👦B');
-  await input.evaluate((element)=>element.setSelectionRange(1,12));
+  await input.evaluate((element)=>(element as HTMLInputElement).setSelectionRange(1,12));
   await input.pressSequentially('X');
   await expect(input).toHaveValue('AXB');
-  await input.evaluate((element)=>element.setSelectionRange(1,2));
+  await input.evaluate((element)=>(element as HTMLInputElement).setSelectionRange(1,2));
   await input.press('Backspace');
   await expect(input).toHaveValue('AB');
   expectedDeleted+=2;
@@ -256,17 +256,17 @@ test('empty manual and timer-expired exams stay separate from completed performa
 });
 
 test('navigation is discoverable and stays inside each required viewport', async ({page}) => {
-  await page.goto('/'); await mkdir('qa/evidence/phase5i-mobile-navigation',{recursive:true});
+  await page.goto('/'); await mkdir('test-results/qa-evidence/phase5i-mobile-navigation',{recursive:true});
   for(const [width,height] of [[320,700],[360,800],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080]]){
     await page.setViewportSize({width,height});
     const menu=page.getByRole('button',{name:/^(Menu|Close menu)$/});
     if(width<=760){await expect(menu).toBeVisible();await expect(page.locator('#main-navigation')).toBeHidden();if(width===320){await menu.focus();await page.keyboard.press('Enter');await expect(page.locator('#main-navigation')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#main-navigation')).toBeHidden();await expect(menu).toHaveAttribute('aria-expanded','false');}await menu.click();await expect(page.locator('#main-navigation')).toBeVisible();await expect(menu).toHaveAttribute('aria-expanded','true');}
     else {await expect(menu).toBeHidden();await expect(page.locator('#main-navigation')).toBeVisible();}
-    const layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,navWidth:document.querySelector('#main-navigation')!.clientWidth,navScrollWidth:document.querySelector('#main-navigation')!.scrollWidth,buttons:[...document.querySelectorAll('#main-navigation button')].map((button)=>({left:button.getBoundingClientRect().left,right:button.getBoundingClientRect().right,label:button.innerText.trim()}))}));
+    const layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,navWidth:document.querySelector('#main-navigation')!.clientWidth,navScrollWidth:document.querySelector('#main-navigation')!.scrollWidth,buttons:[...document.querySelectorAll('#main-navigation button')].map((button)=>({left:button.getBoundingClientRect().left,right:button.getBoundingClientRect().right,label:(button as HTMLElement).innerText.trim()}))}));
     expect(layout.document,`document overflow at ${width}px`).toBeLessThanOrEqual(width);
     expect(layout.navScrollWidth,`navigation overflow at ${width}px`).toBeLessThanOrEqual(layout.navWidth);
     expect(layout.buttons).toHaveLength(14); expect(layout.buttons.every((button)=>button.left>=0&&button.right<=width),`clipped navigation at ${width}px`).toBe(true);
-    await page.screenshot({path:`qa/evidence/phase5i-mobile-navigation/navigation-${width}.png`,fullPage:true});
+    await page.screenshot({path:`test-results/qa-evidence/phase5i-mobile-navigation/navigation-${width}.png`,fullPage:true});
     if(width===390){await page.locator('#main-navigation').getByRole('button',{name:'Settings'}).click();await expect(page.locator('#main-navigation')).toBeHidden();await expect(page.locator('#main-navigation .nav-item').filter({hasText:'Settings'})).toHaveAttribute('aria-current','page');await expect(page.getByRole('button',{name:'Menu'})).toHaveAttribute('aria-expanded','false');}
     else if(width<=760)await menu.click();
   }
@@ -278,6 +278,7 @@ test('renders result symbols, missing markers, separators, arrows, and navigatio
   await page.locator('.sidebar nav').getByRole('button',{name:'Typing Practice'}).click();
   const passageOption=page.getByLabel('Practice passage').locator('option').filter({hasText:'Clear Communication'}).first();
   await page.getByLabel('Practice passage').selectOption(await passageOption.getAttribute('value') ?? '');
+  await page.getByLabel('Scoring profile').selectOption('standard');
   await page.getByRole('button',{name:'Begin practice'}).click();
   await page.getByRole('textbox',{name:'Type the passage here'}).fill('A clear mesage');
   await page.getByRole('button',{name:'Finish session'}).click();

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-const evidenceDir = 'qa/phase5-evidence';
+const evidenceDir = 'test-results/qa-evidence/phase5';
 test.beforeAll(async () => { await mkdir(evidenceDir, { recursive: true }); });
 
 test('48 WPM default offers a one-time explicit choice for ambiguous legacy 45 WPM', async ({ page }) => {

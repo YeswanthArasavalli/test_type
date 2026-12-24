@@ -1,16 +1,20 @@
 # Candidate quick guide
 
+This is an independent practice tool. All 350 built-in passages are original synthetic practice material; none is an official examination question. It is not affiliated with any court or recruitment authority, and its metrics and scoring profiles are not official AP High Court rules. Always check the current official instructions for your examination.
+
 ## Start your daily practice
 
 1. Open the app in Chrome or another Chromium based desktop browser. Visit once while online so the app shell can be cached for later offline use.
 2. Open **Settings → Training targets** and set personal speed and accuracy goals. These are practice goals, not official qualifying standards.
 3. Use **Training Plan** to choose available minutes and preferred difficulty. Follow the listed activities, or open one directly. Mark an activity complete when done; this records plan progress separately from the saved typing session.
 4. Use **Typing Practice** for untimed practice or **Timed Tests** for a timed run. Choose a passage and begin typing. Paste is blocked in the typing input; it remains available in the custom passage editor.
+5. **Scoring profile:** practice is unscored by default ("No penalties"), which shows mistakes for learning without awarding a performance score. Choose **Standard**, **Competitive**, **Extreme**, or **Custom** if you want a scored practice formula with a deduction breakdown. These are practice-only profiles, not official scoring rules.
+6. **Timed continuation:** a timed run starts with your selected passage, then continues through unused passages in the same category and difficulty, then through the rest of the 350-passage library. Text is never repeated. The answer, timer, metrics, and scoring evidence continue across passage boundaries until time expires or all unique material is exhausted. Use the reference navigation controls if you turn reference following off.
 
 ## Examination simulation
 
 1. Open **Exam Simulation** and select the duration, passage, and on-screen, printed, or hidden passage mode.
-2. Adjust the pause, early submission, timer display, and editing controls to match the instructions you have. The settings are generic practice controls, not verified AP High Court rules.
+2. Adjust the pause, early submission, timer display, editing, and practice scoring controls to match the instructions you have. The settings are generic practice controls, not verified AP High Court rules.
 3. For printed reference practice, choose **Printed** and use **Print reference / Save as PDF**. Hide the printed page during the typing run if practising from memory.
 4. Start the exam. Review its saved result and any recorded weaknesses afterwards. Browser controls cannot enforce operating-system restrictions or prevent deliberate external input.
 

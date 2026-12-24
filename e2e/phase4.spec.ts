@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-const evidenceDir='qa/phase4-evidence';
+const evidenceDir='test-results/qa-evidence/phase4';
 test.beforeAll(async()=>{await mkdir(evidenceDir,{recursive:true});});
 
 test('desktop breakpoints keep an Expert Group D examination and keyboard input usable', async ({ page }) => {
