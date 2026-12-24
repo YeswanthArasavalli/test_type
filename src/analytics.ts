@@ -13,7 +13,7 @@ export type AnalyticsRecord = {
 export type AnalyticsFilters = { period: 'today' | '7d' | '30d' | 'all' | 'custom'; from?: string; to?: string; type?: 'all' | ActivityType; category?: string; difficulty?: string; minDuration?: number; maxDuration?: number; status?: 'all' | 'completed' | 'interrupted' | 'empty' | 'unsupported' };
 
 export function unifyRecords(sessions: Session[], exams: StoredExam[], passageMeta: Map<string, { category: string; difficulty: string }> = new Map()): AnalyticsRecord[] {
- const normal = sessions.map((s): AnalyticsRecord => ({ id:s.id, passageId:s.passageId, passageTitle:s.passageTitle, category:passageMeta.get(s.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(s.passageId)?.difficulty ?? 'Unknown', type:s.mode === 'Practice' ? 'normal' : 'timed', status:'completed', startedAt:new Date(Date.parse(s.completedAt) - s.duration * 1000).toISOString(), finishedAt:s.completedAt, durationSeconds:s.duration, metrics:s, entryMetricsAvailable:s.entryMetricsAvailable ?? (Number.isFinite(s.entryEvents) && Number.isFinite(s.correctEntryEvents) && Number.isFinite(s.incorrectEntryEvents) && Number.isFinite(s.historicalAccuracy)), score:s.score, scoringProfileId:s.scoringProfile?.id, scoringProfileName:s.scoringProfile?.name, editing:s.editing, targetWpm:s.trainingSnapshot?.targetWpm, feedbackMode:s.trainingSnapshot ? Object.values(s.trainingSnapshot.feedback).every((v)=>!v) ? 'blind' : 'guided' : undefined }));
+ const normal = sessions.map((s): AnalyticsRecord => ({ id:s.id, passageId:s.passageId, passageTitle:s.passageTitle, category:passageMeta.get(s.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(s.passageId)?.difficulty ?? 'Unknown', type:s.mode === 'Practice' ? 'normal' : 'timed', status:s.entered > 0 ? 'completed' : 'empty', startedAt:new Date(Date.parse(s.completedAt) - s.duration * 1000).toISOString(), finishedAt:s.completedAt, durationSeconds:s.duration, metrics:s, entryMetricsAvailable:s.entryMetricsAvailable ?? (Number.isFinite(s.entryEvents) && Number.isFinite(s.correctEntryEvents) && Number.isFinite(s.incorrectEntryEvents) && Number.isFinite(s.historicalAccuracy)), score:s.score, scoringProfileId:s.scoringProfile?.id, scoringProfileName:s.scoringProfile?.name, editing:s.editing, targetWpm:s.trainingSnapshot?.targetWpm, feedbackMode:s.trainingSnapshot ? Object.values(s.trainingSnapshot.feedback).every((v)=>!v) ? 'blind' : 'guided' : undefined }));
  const phase2 = exams.map((r): AnalyticsRecord => { const type: ActivityType = r.mode === 'exam' ? 'exam' : r.mode; const duration = Math.max(0, r.metrics.activeSeconds ?? 0); const cfg = r.configuration as { preset?: string; interruptionSeconds?: number; feedback?: Record<string,boolean> } | null; return { id:r.id, passageId:r.passageId, passageTitle:r.passageTitle, category:passageMeta.get(r.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(r.passageId)?.difficulty ?? 'Unknown', type, status:r.status, startedAt:r.startedAt, finishedAt:r.finishedAt, durationSeconds:duration, metrics:r.metrics, entryMetricsAvailable:Number.isFinite(r.metrics.entryEvents) && Number.isFinite(r.metrics.correctEntryEvents) && Number.isFinite(r.metrics.incorrectEntryEvents) && Number.isFinite(r.metrics.historicalAccuracy), score:r.score, scoringProfileId:r.scoringProfile?.id, scoringProfileName:r.scoringProfile?.name, editing:r.editing, interruptionSeconds:r.interruptionSeconds, feedbackMode:cfg?.preset }; });
  const byId=new Map<string,AnalyticsRecord>();
  for(const row of [...normal,...phase2]){const prior=byId.get(row.id);if(!prior||Date.parse(row.finishedAt)>Date.parse(prior.finishedAt))byId.set(row.id,row);}
@@ -43,12 +43,14 @@ export function filterAnalyticsRecords(records: AnalyticsRecord[], filters: Anal
 
 export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const completed = records.filter((r) => r.status === 'completed');
+ const scored = completed.filter((r) => r.scoringProfileId !== 'no-penalty');
  const duration = completed.reduce((n,r) => n + r.durationSeconds, 0);
- const weightedSpeed = duration ? completed.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0) / duration : null;
+ const scoredDuration = scored.reduce((n,r) => n + r.durationSeconds, 0);
+ const weightedSpeed = scoredDuration ? scored.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0) / scoredDuration : null;
  const applicable = completed.filter((r) => r.entryMetricsAvailable && r.metrics.entryEvents > 0);
  const eventDenominator = applicable.reduce((n,r) => n + r.metrics.entryEvents, 0);
  const correctEvents = applicable.reduce((n,r) => n + r.metrics.correctEntryEvents, 0);
- const finalAnswerRecords = completed.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
+ const finalAnswerRecords = scored.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
  const typedChars = finalAnswerRecords.reduce((n,r) => n + r.metrics.entered, 0);
  const correctChars = finalAnswerRecords.reduce((n,r) => n + r.metrics.correct, 0);
  const finalAnswerCharacters = finalAnswerRecords.reduce((n,r) => n + r.metrics.correct + r.metrics.incorrect, 0);
@@ -58,22 +60,23 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const byDay = new Map<string, AnalyticsRecord[]>();
  for (const r of completed) { const d = new Date(r.finishedAt); const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; byDay.set(key,[...(byDay.get(key) ?? []),r]); }
  const trend = [...byDay.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([date, items]) => {
-  const minutes = items.reduce((n,r) => n + r.durationSeconds, 0) / 60;
-  const weighted = items.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0);
+  const scoredItems = items.filter((r) => r.scoringProfileId !== 'no-penalty');
+  const minutes = scoredItems.reduce((n,r) => n + r.durationSeconds, 0) / 60;
+  const weighted = scoredItems.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0);
   const rows = items.filter((r) => r.entryMetricsAvailable);
   const events = rows.reduce((n,r) => n + r.metrics.entryEvents, 0);
   const wrong = rows.reduce((n,r) => n + r.metrics.incorrectEntryEvents, 0);
   const correct = rows.reduce((n,r) => n + r.metrics.correctEntryEvents, 0);
-  const finalRows = items.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
+  const finalRows = scoredItems.filter((r) => Number.isFinite(r.metrics.correct) && Number.isFinite(r.metrics.incorrect) && r.metrics.correct >= 0 && r.metrics.incorrect >= 0 && r.metrics.correct + r.metrics.incorrect > 0);
   const allEntered = finalRows.reduce((n,r) => n + r.metrics.correct + r.metrics.incorrect, 0);
   const allCorrect = finalRows.reduce((n,r) => n + r.metrics.correct, 0);
-  return { date, sessions:items.length, minutes, averageSessionWpm:items.reduce((n,r) => n + r.metrics.netWpm,0)/items.length, weightedGrossWpm:minutes ? weighted / (minutes*60) : 0, historicalAccuracy:events ? correct/events*100 : null, historicalCoverage:rows.length, finalAccuracy:allEntered ? allCorrect/allEntered*100 : null, errorRate:events ? wrong/events*100 : null, correctionsPerMinute:minutes ? items.reduce((n,r) => n + r.metrics.correctedMistakes,0)/minutes : 0 };
+  return { date, sessions:items.length, minutes, averageSessionWpm:scoredItems.length ? scoredItems.reduce((n,r) => n + r.metrics.netWpm,0)/scoredItems.length : null, weightedGrossWpm:minutes ? weighted / (minutes*60) : null, historicalAccuracy:events ? correct/events*100 : null, historicalCoverage:rows.length, finalAccuracy:allEntered ? allCorrect/allEntered*100 : null, errorRate:events ? wrong/events*100 : null, correctionsPerMinute:minutes ? scoredItems.reduce((n,r) => n + r.metrics.correctedMistakes,0)/minutes : 0 };
  });
- const wpm = completed.map((r) => r.metrics.netWpm);const acc=completed.filter((r)=>r.metrics.entered>0).map((r)=>r.metrics.accuracy);
- const long = completed.filter((r) => r.durationSeconds >= 600 && ['timed','endurance','exam'].includes(r.type));
- const short = completed.filter((r) => r.durationSeconds > 0 && r.durationSeconds <= 300);
- const exams = completed.filter((r) => r.type === 'exam');
- const endurance = completed.filter((r) => r.type === 'endurance');
+ const wpm = scored.map((r) => r.metrics.netWpm);const acc=scored.filter((r)=>r.metrics.entered>0).map((r)=>r.metrics.accuracy);
+ const long = scored.filter((r) => r.durationSeconds >= 600 && ['timed','endurance','exam'].includes(r.type));
+ const short = scored.filter((r) => r.durationSeconds > 0 && r.durationSeconds <= 300);
+ const exams = scored.filter((r) => r.type === 'exam');
+ const endurance = scored.filter((r) => r.type === 'endurance');
  const meanLong = long.length ? long.reduce((n,r) => n+r.metrics.netWpm,0)/long.length : null;
  const variance = long.length > 1 ? long.reduce((n,r) => n + (r.metrics.netWpm - meanLong!)**2,0)/long.length : null;
  const standardDeviation=(values:number[])=>values.length>1?Math.sqrt(values.reduce((n,x)=>n+(x-values.reduce((a,b)=>a+b,0)/values.length)**2,0)/values.length):null;
@@ -90,7 +93,7 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
   correctionsPerMinute:duration ? corrected/(duration/60) : null, trend,
   examTrend,enduranceTrend,
   profile:{ sustainableWpm:meanLong, sustainableSamples:long.length, recentBestWpm:short.length ? Math.max(...short.map((r) => r.metrics.netWpm)) : null, shortPeakSamples:short.length, longSessionStdev:variance === null ? null : Math.sqrt(variance), accuracyStdev:standardDeviation(acc),accuracySamples:acc.length,examinationAverageWpm:exams.length ? exams.reduce((n,r) => n+r.metrics.netWpm,0)/exams.length : null, examinationSamples:exams.length, enduranceAverageWpm:endurance.length ? endurance.reduce((n,r) => n+r.metrics.netWpm,0)/endurance.length : null, enduranceSamples:endurance.length },
-  scoreProfiles: [...completed.filter((r)=>r.score && r.score.scoreAvailable !== false).reduce((map,r)=>{const key=r.scoringProfileId ?? 'unknown';const group=map.get(key) ?? {id:key,name:r.scoringProfileName ?? 'Saved practice profile',scores:[] as ScoreResult[]};group.scores.push(r.score!);map.set(key,group);return map;},new Map<string,{id:string;name:string;scores:ScoreResult[]}>()).values()].map((group)=>({id:group.id,name:group.name,sessions:group.scores.length,averageScore:group.scores.reduce((n,x)=>n+x.finalScore,0)/group.scores.length,averagePercentage:group.scores.reduce((n,x)=>n+x.scorePercentage,0)/group.scores.length,totalDeductions:group.scores.reduce((n,x)=>n+x.totalDeductions,0)})),
+  scoreProfiles: [...scored.filter((r)=>r.score && r.score.scoreAvailable !== false).reduce((map,r)=>{const key=r.scoringProfileId ?? 'unknown';const group=map.get(key) ?? {id:key,name:r.scoringProfileName ?? 'Saved practice profile',scores:[] as ScoreResult[]};group.scores.push(r.score!);map.set(key,group);return map;},new Map<string,{id:string;name:string;scores:ScoreResult[]}>()).values()].map((group)=>({id:group.id,name:group.name,sessions:group.scores.length,averageScore:group.scores.reduce((n,x)=>n+x.finalScore,0)/group.scores.length,averagePercentage:group.scores.reduce((n,x)=>n+x.scorePercentage,0)/group.scores.length,totalDeductions:group.scores.reduce((n,x)=>n+x.totalDeductions,0)})),
   editingSummary:{availableSessions:completed.filter((r)=>r.editing).length,backspaceActions:completed.reduce((n,r)=>n+(r.editing?.backspaceActions ?? 0),0),deleteActions:completed.reduce((n,r)=>n+(r.editing?.deleteActions ?? 0),0),deletedCharacters:completed.reduce((n,r)=>n+(r.editing?.deletedCharacters ?? 0),0),selectionReplacements:completed.reduce((n,r)=>n+(r.editing?.selectionReplacements ?? 0),0),undoActions:completed.reduce((n,r)=>n+(r.editing?.undoActions ?? 0),0),redoActions:completed.reduce((n,r)=>n+(r.editing?.redoActions ?? 0),0)}, simulatedInterruptionSeconds:completed.reduce((n,r)=>n+(r.interruptionSeconds ?? 0),0)
  };
 }

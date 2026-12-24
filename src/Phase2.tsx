@@ -5,8 +5,8 @@ import { passages, type Passage } from './passages';
 import { inventoryPassages, standardizedWordCount } from './passageAudit';
 import { addWordMistakeEvidence, analyzeWeaknesses, compareAccuracyAttempts, makeDrill, performanceChange, selectPreviousAccuracyAttempt, type SavedAccuracyAttempt, type Weakness } from './training';
 import { readExams, saveExam, type FeedbackSettings, type StoredExam } from './storage';
-import { analyzeMistakes } from './errorAnalysis';
-import { noPenaltyProfile, characterPenaltyProfile, wordPenaltyProfile, correctionPenaltyProfile, standardProfile, competitiveProfile, extremeProfile, countInvalidInputEvents, describeScoringProfile, scorePractice, type ScoringProfile } from './scoring';
+import { noPenaltyProfile, characterPenaltyProfile, wordPenaltyProfile, correctionPenaltyProfile, standardProfile, competitiveProfile, extremeProfile, describeScoringProfile, scorePractice, type ScoringProfile } from './scoring';
+import { buildScoringEvidence } from './scoringEvidence';
 import { interruptionLoss, planInterruptions } from './interruptions';
 import { hasTimedSessionExpired, timedSessionRemainingMs } from './timer';
 import './Phase2.css';
@@ -118,15 +118,9 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
   const resultMetrics = calculateMetrics(chosen.text, nextAnswer, seconds, finalLedger, true);
   const lostSeconds = interruptionLoss(interruptionWindows, seconds);
   const resultIntervals = enduranceMode ? buildExamIntervals([...samples, { elapsedSeconds: seconds, ledger: finalLedger, answerLength: [...nextAnswer].length, correct: resultMetrics.correct }], Math.max(1, Math.ceil(seconds))) : [];
-  const mistakeAnalysis = analyzeMistakes(chosen.text, nextAnswer);
   const scoringProfile = actualConfig.scoringProfile;
-  const invalidInputEvents = countInvalidInputEvents(finalLedger.errorObservations ?? []);
-   const correctedHistoricalErrors = (finalLedger.events ?? []).filter((x) => x.incorrect && !x.active).length;
-   const finalAlignedCharacterErrors = mistakeAnalysis.characters.length;
-   // Character analysis already includes inserted separators; corrected
-   // historical events remain separate from final-answer differences.
-   const scoreEntryErrors = correctedHistoricalErrors + finalAlignedCharacterErrors;
-   const score = scorePractice({ attemptedCharacters: [...nextAnswer].length, referenceCharacters: [...chosen.text].length, incorrectCharacterErrors: mistakeAnalysis.characters.length, incorrectWordErrors: mistakeAnalysis.words.filter((x) => x.type === 'substitution' || x.type === 'transposition' || x.type === 'capitalization').length, incorrectEntryEvents: scoreEntryErrors, invalidInputEvents, invalidKeyActions: editActionsRef.current.invalidKeyActions, correctedMistakes: resultMetrics.correctedMistakes, backspaceActions: resultMetrics.backspaceActions ?? 0, deletedCharacters: resultMetrics.deletedCharacters ?? 0, omittedWords: mistakeAnalysis.omittedWords, extraWords: mistakeAnalysis.extraWords }, scoringProfile);
+  const { evidence, mistakeAnalysis } = buildScoringEvidence(chosen.text, nextAnswer, finalLedger, { correctedMistakes:resultMetrics.correctedMistakes, backspaceActions:resultMetrics.backspaceActions ?? 0, deletedCharacters:resultMetrics.deletedCharacters ?? 0, invalidKeyActions:editActionsRef.current.invalidKeyActions });
+  const score = scorePractice(evidence, scoringProfile);
   const record: StoredExam = { id: draftIdRef.current ?? crypto.randomUUID(), status: resultMetrics.entryEvents === 0 ? 'empty' : 'completed', startedAt: new Date(startedAt).toISOString(), finishedAt: new Date().toISOString(), passageId: chosen.id, passageTitle: chosen.title, passageTextSnapshot:chosen.text, configuration: immutableExamSnapshot(actualConfig), targetSnapshot:{targetWpm,targetAccuracy}, answer: nextAnswer, reason, metrics: resultMetrics, intervals: resultIntervals, mode, weaknessSummary: addWordMistakeEvidence(analyzeWeaknesses(chosen.text, nextAnswer, 12, finalLedger), mistakeAnalysis.wordWeaknesses), scoringProfile, score, mistakeAnalysis, editing: { backspaceActions: editActionsRef.current.backspaceActions, deleteActions: editActionsRef.current.deleteActions, invalidKeyActions: editActionsRef.current.invalidKeyActions, deletedCharacters: resultMetrics.deletedCharacters ?? 0, selectionReplacements: resultMetrics.selectionReplacements ?? 0, undoActions: editActionsRef.current.undoActions, redoActions: editActionsRef.current.redoActions }, interruptionCount: interruptionWindows.filter((x) => seconds >= x.startSecond).length, interruptionSeconds: lostSeconds, pausedSeconds:pausedTotalRef.current };
   setSaved(record); setPhase('result');
   try { const added = await saveExam(record); if (added) setHistory((x) => mergeExamRecords(x, [record])); const marker = localStorage.getItem('typing-active-exam-v1'); if (marker && (JSON.parse(marker) as {id?:string}).id === draftIdRef.current) localStorage.removeItem('typing-active-exam-v1'); setSessionLocked(false); }
