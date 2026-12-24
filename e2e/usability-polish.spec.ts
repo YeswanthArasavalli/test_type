@@ -18,13 +18,18 @@ test('practice and timed setup filters retain valid selections and support mobil
       await category.selectOption('General English');
       await difficulty.selectOption('Advanced');
       await expect(page.getByRole('status')).not.toContainText('350 passages available');
+      const filteredCount = ((await page.getByRole('status').textContent()) ?? '').match(/(\d+) passages? available/)?.[1];
+      expect(filteredCount).toBeTruthy();
       const selectedId = await passage.inputValue();
       expect(await passage.locator('option').evaluateAll((options, id) => options.some((option) => (option as HTMLOptionElement).value === id), selectedId)).toBe(true);
       expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(width);
 
       if (section === 'Timed Tests') {
         await page.getByLabel('Session length').selectOption('1');
-        await expect(page.getByText(/selected passage runs first, followed by unique passages matching General English \/ Advanced/)).toBeVisible();
+        const continuousNote = page.locator('.continuous-note').filter({ hasText: 'The selected passage runs first' });
+        await expect(continuousNote).toBeVisible();
+        await expect(continuousNote).toContainText('unused passages in the same category and difficulty');
+        await expect(continuousNote).toContainText(`The filtered group currently contains ${filteredCount} passages`);
         const selectedTitle = await passage.locator('option:checked').evaluate((element) => element.textContent?.replace(/\s+[\u2014-]\s+.*$/, '') ?? '');
         await page.getByRole('button', { name: /Begin timed practice/ }).click();
         await expect(page.getByRole('heading', { name: selectedTitle })).toBeVisible();

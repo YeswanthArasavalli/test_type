@@ -47,6 +47,13 @@ describe('practice scoring profiles', () => {
     expect(result.totalDeductions).toBe(8);
     expect(result.finalScore).toBe(92);
   });
+  it('describes a missing score floor accurately in the result formula', () => {
+    const noFloor = scorePractice(evidence({ attemptedCharacters: 100 }), { ...standardProfile, scoreFloor: null });
+    expect(noFloor.formula).toContain('no score floor');
+    expect(noFloor.formula).not.toContain('floor 0');
+    const zeroFloor = scorePractice(evidence({ attemptedCharacters: 100 }), { ...standardProfile, scoreFloor: 0 });
+    expect(zeroFloor.formula).toContain('floor 0');
+  });
   it('returns unavailable for empty input and clamps the score floor to maximum marks', () => {
     const empty = scorePractice(evidence({ attemptedCharacters: 0 }), noPenaltyProfile);
     expect(empty.scoreAvailable).toBe(false);

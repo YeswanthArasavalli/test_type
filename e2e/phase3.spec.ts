@@ -1,7 +1,7 @@
 import { expect,test } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
 
-const evidenceDir='qa/phase3-evidence';
+const evidenceDir='test-results/qa-evidence/phase3';
 test.beforeAll(async()=>{await mkdir(evidenceDir,{recursive:true});});
 
 test('custom passages, plan completion, analytics, CSV, and backup merge round-trip',async({page,browser})=>{

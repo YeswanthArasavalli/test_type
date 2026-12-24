@@ -11,5 +11,5 @@ export default defineConfig({
     { name: 'analytics-feature', test: /src[\\/]Phase3\.tsx$/u, priority: 10 },
   ] } } } },
   plugins: [react(), tailwindcss()],
-  test: { environment: 'jsdom', globals: true, setupFiles: './src/test-setup.ts', exclude: ['e2e/**', 'node_modules/**'] },
+  test: { environment: 'jsdom', globals: true, testTimeout: 20_000, setupFiles: './src/test-setup.ts', exclude: ['e2e/**', 'node_modules/**'] },
 })

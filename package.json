@@ -2,11 +2,21 @@
   "name": "typing-trainer",
   "private": true,
   "version": "0.0.0",
+  "description": "Local-first typing practice for court, legal, and administrative passage work.",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YeswanthArasavalli/typing_trainer.git"
+  },
+  "homepage": "https://typing-trainer-blush.vercel.app/",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint src",
+    "lint": "oxlint src api e2e",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
     "test:watch": "vitest",

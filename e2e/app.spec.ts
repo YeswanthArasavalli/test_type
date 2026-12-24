@@ -65,7 +65,7 @@ test('timed session offers pause, resume, and manual finish controls', async ({ 
   await page.goto('/');
   await page.getByRole('button', { name: 'Timed Tests' }).click();
   await page.getByLabel('Session length').selectOption('1');
-  await expect(page.getByText(/The selected passage runs first, followed by unique passages matching All \/ All/)).toBeVisible();
+  await expect(page.getByText(/The selected passage runs first, followed by unused passages in the same category and difficulty/)).toBeVisible();
   await page.getByRole('button', { name: /Begin timed practice/ }).click();
   const combinedLength = await page.locator('.typing-panel-head').innerText();
   expect(Number(combinedLength.match(/of ([\d]+)/)?.[1])).toBeGreaterThan(22_434);
