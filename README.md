@@ -46,14 +46,14 @@ In Git Bash use `E2E_PREVIEW=1 npx playwright test e2e/security.spec.ts e2e/qual
 ## Metric definitions
 
 - **Character entry event:** a character added or substituted in the answer. Deletions are not entry events. Correct and incorrect event counts compare each newly entered character with the expected character at its edit position.
-- **Current answer length (`entered`):** number of characters currently present, including extras. **Final answer correctness:** each current character is compared case-sensitively with the passage at the same position. Extra characters are incorrect.
-- **Final answer accuracy:** matching current characters ÷ current answer length. The UI shows `—` when no characters are present; numeric storage uses 0 in that case.
+- **Current answer length (`entered`):** number of characters currently present, including extras. **Final answer correctness:** current characters are aligned case-sensitively against the passage, so characters shifted by a deletion still match their aligned passage characters; substitutions and extras are incorrect.
+- **Final answer accuracy:** matching aligned characters ÷ (current answer length + passage characters omitted inside the attempted range). The UI shows `—` when no characters are present; numeric storage uses 0 in that case.
 - **Historical typing accuracy:** correct entry events ÷ all entry events. The live and result screens show `—` when no event occurred.
 - **Gross WPM:** all character entry events ÷ 5 ÷ active minutes. Deleted and retyped characters count again because they were typed again.
 - **Accuracy-adjusted net WPM:** gross WPM × final answer accuracy, rounded to one decimal and clamped at zero or above.
 - **Corrected mistakes:** wrong entry events whose error marks were removed from the answer by later edits. **Uncorrected mistakes:** wrong entry-event marks still present in the answer. This ledger is separate from final-answer positional errors; insertion or deletion can shift correct characters and change final accuracy without creating extra typing-error events.
-- **Answer errors now:** current characters that do not match the corresponding passage position, including extras. **Error percentage:** answer errors now ÷ current answer length; with no input it is 0%.
-- **Words typed:** floor(current answer length ÷ 5). **Completion:** correctly matching characters ÷ passage characters, capped at 100%; untyped characters are not counted as completed.
+- **Answer errors now:** current characters that do not match the aligned passage, including substitutions and extras, plus passage characters omitted inside the attempted range. **Error percentage:** answer errors now ÷ (current answer length + passage characters omitted inside the attempted range); with no input it is 0%.
+- **Words typed:** floor(current answer length ÷ 5). **Completion:** characters reached ÷ reference length, capped at 100%; untyped characters are not counted as completed. Timed continuous practice and endurance measure completion against the starting passage length, before the run continues into the rest of the library. Single-passage practice, accuracy attempts, drills, and examination simulation measure completion against the passage itself.
 - **Active typing duration:** wall-clock elapsed time after the first input, excluding paused intervals. Timed practice expires using elapsed-time calculations. A timed run starts with the selected passage, then continues through unused passages matching the selected category and difficulty, then through the remaining unused passages in the 350-passage library. Passage text is never repeated, and the run stops at the timer limit or when all unique material is exhausted. Untimed practice ends when its single selected passage is completed.
 
 These are practice metrics and are not claimed to be official AP High Court scoring rules.
@@ -61,6 +61,8 @@ These are practice metrics and are not claimed to be official AP High Court scor
 ## Practice scoring
 
 Practice is unscored by default ("No penalties"): errors are shown for learning, but no performance score is earned. Optional practice-only scoring profiles (**Standard**, **Competitive**, **Extreme**, and **Custom**) let candidates explore entry-event, character-error, and word-error penalty models with a full deduction breakdown and mistake tables. Unscored sessions are excluded from scored averages in analytics. The exam simulation and endurance modes expose the same scoring evidence with full parity.
+
+A scored attempt is counted as a performance result only when it reaches at least max(10, 10% of the reference) characters. The reference is the passage length for single-passage attempts. Timed continuous practice and endurance use the text a 60 WPM pace would cover in the active time, capped at the continuous reference length, so a genuine timed attempt is not judged against the whole concatenated library. Shorter attempts still show a raw score but are flagged as insufficient and excluded from performance averages.
 
 ## Local data and privacy
 

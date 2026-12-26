@@ -1,4 +1,5 @@
-export type Passage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; provenance?: string };
+export type PassageBoundary = { id: string; title: string; start: number; end: number };
+export type Passage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; provenance?: string; passageIds?: string[]; passageBoundaries?: PassageBoundary[] };
 import { longFormPassages } from './longPassages.ts';
 import { phase5Passages } from './phase5Passages.ts';
 import { standardizedWordCount } from './passageAudit.ts';

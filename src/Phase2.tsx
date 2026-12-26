@@ -5,13 +5,13 @@ import { MistakeLegend, MistakeSummary } from './MistakeReportView';
 import { describeMistake, formatMistakeValue } from './mistakeReport';
 import { applyAnswerEdit, calculateMetrics, emptyTypingLedger, formatTime, reconcileTypingLedger, withCanonicalBackspaceActions, type TextEdit, type TypingLedger } from './engine';
 import { examBlockedInput, examBlockedKey, genericExamConfiguration, immutableExamSnapshot, validateExamConfiguration, buildExamIntervals, type ExamConfiguration } from './exam';
-import { buildContinuousPassage, passages, type Passage } from './passages';
+import { buildContinuousPassage, keyboardFriendlyPracticeText, passages, type Passage } from './passages';
 import { inventoryPassages, standardizedWordCount } from './passageAudit';
 import { addWordMistakeEvidence, analyzeWeaknesses, compareAccuracyAttempts, makeDrill, performanceChange, selectPreviousAccuracyAttempt, type SavedAccuracyAttempt, type Weakness } from './training';
 import { readExams, saveExam, type FeedbackSettings, type StoredExam } from './storage';
 import { loadExamProfileStore, persistExamProfileStore, rememberExamConfiguration, removeExamProfile, sameExamConfiguration, selectExamProfile, upsertExamProfile, type ExamProfileStore } from './examProfiles';
 import { noPenaltyProfile, characterPenaltyProfile, wordPenaltyProfile, correctionPenaltyProfile, standardProfile, competitiveProfile, extremeProfile, describeScoringProfile, scorePractice, type ScoringProfile } from './scoring';
-import { buildScoringEvidence } from './scoringEvidence';
+import { buildScoringEvidence, timedAttemptReferenceCharacters } from './scoringEvidence';
 import { interruptionLoss, planInterruptions } from './interruptions';
 import { hasTimedSessionExpired, timedSessionRemainingMs } from './timer';
 import './Phase2.css';
@@ -108,7 +108,8 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
     const expired = (draft.mode === 'exam' || draft.mode === 'endurance') && elapsedSeconds >= Math.max(1, Number(draft.durationMinutes ?? (draft.configuration as {durationMinutes?:number}|undefined)?.durationMinutes ?? 30)) * 60;
     const recordId = draft.id ?? crypto.randomUUID();
     const referenceText = draft.passageTextSnapshot ?? p?.text ?? '';
-    const recoveryMetrics=calculateMetrics(referenceText, answerText, elapsedSeconds, draft.ledger, true);
+    const recoveryCompletionReference = draft.mode === 'endurance' && p ? keyboardFriendlyPracticeText(p.text).length : undefined;
+    const recoveryMetrics=calculateMetrics(referenceText, answerText, elapsedSeconds, draft.ledger, true, recoveryCompletionReference);
     const recovered: StoredExam = { id: recordId, status: expired ? (recoveryMetrics.entryEvents === 0 ? 'empty' : 'completed') : 'interrupted', startedAt: new Date(started).toISOString(), finishedAt: new Date().toISOString(), passageId: draft.passageId, passageTitle: p?.title ?? 'Interrupted session', passageTextSnapshot:referenceText, configuration: draft.configuration ?? null, answer: answerText, reason: expired ? (recoveryMetrics.entryEvents === 0 ? 'empty-timer-expired-during-recovery' : 'timer-expired-during-recovery') : 'interrupted-after-reload-or-browser-close', metrics: recoveryMetrics, intervals: buildExamIntervals(draft.samples ?? [], Math.max(1,Math.ceil(elapsedSeconds))), mode: draft.mode ?? 'exam', weaknessSummary: [], editing:draft.editing, targetSnapshot:draft.targetSnapshot, pausedSeconds:draft.pausedSeconds };
     void saveExam(recovered).then((added) => { if (added) setHistory((x) => mergeExamRecords(x, [recovered])); const latest = localStorage.getItem('typing-active-exam-v1'); if (latest && (JSON.parse(latest) as {id?:string}).id === draft.id) localStorage.removeItem('typing-active-exam-v1'); setSessionLocked(false); setNotice(expired ? 'The saved session timer expired during recovery; its captured answer was recorded.' : 'An interrupted session was recovered from its saved draft.'); }).catch(() => setNotice('An interrupted session was detected but could not be recorded.'));
    } catch { setNotice('An incomplete session marker was found but could not be read.'); }
@@ -145,18 +146,20 @@ export default function Phase2({ mode, targetWpm, targetAccuracy, feedback, onEx
   if (finalRef.current || startedAt === null) return; finalRef.current = true;
   const seconds = Math.min((Date.now() - startedAt) / 1000, (examMode || enduranceMode) ? actualConfig.durationMinutes * 60 : Infinity);
   const finalLedger = withCanonicalBackspaceActions(reconcileTypingLedger(chosen.text, nextAnswer, nextLedger), editActionsRef.current.backspaceActions);
-  const resultMetrics = calculateMetrics(chosen.text, nextAnswer, seconds, finalLedger, true);
+  const firstPassageLength = chosen.passageBoundaries?.[0]?.end;
+  const timedContinuous = enduranceMode && firstPassageLength !== undefined;
+  const resultMetrics = calculateMetrics(chosen.text, nextAnswer, seconds, finalLedger, true, timedContinuous ? firstPassageLength : undefined);
   const lostSeconds = interruptionLoss(interruptionWindows, seconds);
   const resultIntervals = enduranceMode ? buildExamIntervals([...samples, { elapsedSeconds: seconds, ledger: finalLedger, answerLength: [...nextAnswer].length, correct: resultMetrics.correct }], Math.max(1, Math.ceil(seconds))) : [];
   const scoringProfile = actualConfig.scoringProfile;
-  const { evidence, mistakeAnalysis } = buildScoringEvidence(chosen.text, nextAnswer, finalLedger, { correctedMistakes:resultMetrics.correctedMistakes, backspaceActions:resultMetrics.backspaceActions ?? 0, deletedCharacters:resultMetrics.deletedCharacters ?? 0, invalidKeyActions:editActionsRef.current.invalidKeyActions });
+  const { evidence, mistakeAnalysis } = buildScoringEvidence(chosen.text, nextAnswer, finalLedger, { correctedMistakes:resultMetrics.correctedMistakes, backspaceActions:resultMetrics.backspaceActions ?? 0, deletedCharacters:resultMetrics.deletedCharacters ?? 0, invalidKeyActions:editActionsRef.current.invalidKeyActions }, timedContinuous ? { referenceCharacters: timedAttemptReferenceCharacters(chosen.text.length, seconds) } : undefined);
   const score = scorePractice(evidence, scoringProfile);
   const record: StoredExam = { id: draftIdRef.current ?? crypto.randomUUID(), status: resultMetrics.entryEvents === 0 ? 'empty' : 'completed', startedAt: new Date(startedAt).toISOString(), finishedAt: new Date().toISOString(), passageId: chosen.id, passageTitle: chosen.title, passageTextSnapshot:chosen.text, configuration: immutableExamSnapshot(actualConfig), targetSnapshot:{targetWpm,targetAccuracy}, answer: nextAnswer, reason, metrics: resultMetrics, intervals: resultIntervals, mode, weaknessSummary: addWordMistakeEvidence(analyzeWeaknesses(chosen.text, nextAnswer, 12, finalLedger), mistakeAnalysis.wordWeaknesses), scoringProfile, score, mistakeAnalysis, editing: { backspaceActions: editActionsRef.current.backspaceActions, deleteActions: editActionsRef.current.deleteActions, invalidKeyActions: editActionsRef.current.invalidKeyActions, deletedCharacters: resultMetrics.deletedCharacters ?? 0, selectionReplacements: resultMetrics.selectionReplacements ?? 0, undoActions: editActionsRef.current.undoActions, redoActions: editActionsRef.current.redoActions }, interruptionCount: interruptionWindows.filter((x) => seconds >= x.startSecond).length, interruptionSeconds: lostSeconds, pausedSeconds:pausedTotalRef.current };
   setSaved(record); setPhase('result');
   try { const added = await saveExam(record); if (added) setHistory((x) => mergeExamRecords(x, [record])); const marker = localStorage.getItem('typing-active-exam-v1'); if (marker && (JSON.parse(marker) as {id?:string}).id === draftIdRef.current) localStorage.removeItem('typing-active-exam-v1'); setSessionLocked(false); }
   catch { setNotice('Result is available, but could not be saved in this browser.'); }
   finally { releaseOwnershipRef.current?.(); releaseOwnershipRef.current = null; }
-  }, [startedAt, examMode, enduranceMode, actualConfig, chosen.id, chosen.title, chosen.text, answer, ledger, samples, mode, interruptionWindows, targetWpm, targetAccuracy]);
+  }, [startedAt, examMode, enduranceMode, actualConfig, chosen.id, chosen.title, chosen.text, chosen.passageBoundaries, answer, ledger, samples, mode, interruptionWindows, targetWpm, targetAccuracy]);
   useEffect(() => { finishRef.current = finish; }, [finish]);
  function startMock() { const now = Date.now(); setAnswer(''); setLedger(emptyTypingLedger); setElapsed(0); setStartedAt(now); setPhase('mock'); requestAnimationFrame(() => inputRef.current?.focus()); }
  async function start() {
