@@ -190,7 +190,7 @@ export function createTypingLedger(target: string, answer: string): TypingLedger
   return applyAnswerEdit('', answer, target, emptyTypingLedger);
 }
 
-export function calculateMetrics(target: string, answer: string, seconds: number, ledger = createTypingLedger(target, answer), optimal=false): Metrics {
+export function calculateMetrics(target: string, answer: string, seconds: number, ledger = createTypingLedger(target, answer), optimal=false, completionReferenceLength?: number): Metrics {
   const minutes = Math.max(seconds, 0) / 60;
   const entered = [...answer].length;
   let correct:number, incorrect:number, missing:number, attemptedReference:number;
@@ -218,7 +218,7 @@ export function calculateMetrics(target: string, answer: string, seconds: number
     correctedMistakes: ledger.incorrectEntryEvents - uncorrectedMistakes, uncorrectedMistakes,
     remainingMistakes: incorrect,
     errorPercentage: entered + missing ? Math.round(incorrect / (entered + missing) * 1000) / 10 : 0,
-    wordsTyped: Math.floor(entered / 5), completion: target.length ? Math.min(100, Math.round(attemptedReference / target.length * 100)) : 100,
+    wordsTyped: Math.floor(entered / 5), completion: completionReferenceLength && completionReferenceLength > 0 ? Math.min(100, Math.round(attemptedReference / completionReferenceLength * 100)) : target.length ? Math.min(100, Math.round(attemptedReference / target.length * 100)) : 100,
     activeSeconds: Math.max(0, Math.floor(seconds)),
     backspaceActions: ledger.editing?.backspaceActions ?? 0,
     deleteActions: ledger.editing?.deleteActions ?? 0,

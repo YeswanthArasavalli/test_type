@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { buildContinuousPassage, passages } from '../src/passages';
+import { buildContinuousPassage, keyboardFriendlyPracticeText, passages } from '../src/passages';
 
 async function openSection(page: import('@playwright/test').Page, name: string) {
   const menu = page.getByRole('button', { name: 'Menu' });
@@ -38,6 +38,22 @@ test('an insufficient timed attempt reports completion and warns that the raw sc
   await expect(page.locator('.result-grid')).toContainText('%');
   await expect(page.locator('.p5-inline-result')).toContainText('Insufficient attempt for a performance result');
   await expect(page.locator('.p5-inline-result')).toContainText('Not counted');
+});
+
+test('a timed practice attempt is scored against the starting passage instead of the full continuous library', async ({ page }) => {
+  await page.goto('/'); await openSection(page, 'Timed Tests');
+  await page.getByLabel('Practice passage').selectOption('p-01');
+  await page.getByLabel('Session length').selectOption('1');
+  await page.getByLabel('Scoring profile').selectOption('standard');
+  await page.getByRole('button', { name: /Begin timed practice/ }).click();
+  const firstPassage = passages.find((item) => item.id === 'p-01')!;
+  const typed = keyboardFriendlyPracticeText(firstPassage.text).slice(0, 60);
+  await page.getByRole('textbox', { name: 'Type the passage here' }).fill(typed);
+  await page.getByRole('button', { name: 'Finish session' }).click();
+  const completion = page.locator('.result-grid > div').filter({ hasText: 'COMPLETION' }).locator('strong');
+  await expect(completion).toHaveText('29.0%');
+  await expect(page.locator('.p5-inline-result')).not.toContainText('Insufficient attempt');
+  await expect(page.locator('.p5-inline-result')).toContainText('/ 100');
 });
 
 test('passage preview has formal metadata and a working scrollable region on desktop and mobile', async ({ page }) => {

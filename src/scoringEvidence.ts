@@ -8,15 +8,27 @@ export type ScoringSessionActions = {
   deletedCharacters: number;
   invalidKeyActions: number;
 };
+export type ScoringEvidenceOptions = { referenceCharacters?: number };
 
-export function buildScoringEvidence(reference: string, answer: string, ledger: TypingLedger, actions: ScoringSessionActions): { evidence: ScoreEvidence; mistakeAnalysis: MistakeAnalysis } {
+// Timed continuous sessions concatenate the whole library. Their reporting
+// threshold uses the text a 60 WPM pace would cover in the active time, capped
+// at the reference length, so a full timed attempt is not judged against
+// hundreds of passages the candidate never had time to reach.
+export const TIMED_ATTEMPT_REFERENCE_WPM = 60;
+export function timedAttemptReferenceCharacters(referenceCharacters: number, activeSeconds: number) {
+  const reference = Math.max(0, Math.floor(referenceCharacters));
+  const paced = Math.max(0, Math.ceil(Math.max(0, activeSeconds) * (TIMED_ATTEMPT_REFERENCE_WPM * 5 / 60)));
+  return Math.min(reference, paced);
+}
+
+export function buildScoringEvidence(reference: string, answer: string, ledger: TypingLedger, actions: ScoringSessionActions, options: ScoringEvidenceOptions = {}): { evidence: ScoreEvidence; mistakeAnalysis: MistakeAnalysis } {
   const mistakeAnalysis = analyzeMistakes(reference, answer);
   const correctedHistoricalErrors = (ledger.events ?? []).filter((event) => event.incorrect && !event.active).length;
   const finalAlignedCharacterErrors = mistakeAnalysis.characters.length;
   const invalidInputEvents = countInvalidInputEvents(ledger.errorObservations ?? []);
   const evidence: ScoreEvidence = {
     attemptedCharacters: [...answer].length,
-    referenceCharacters: [...reference].length,
+    referenceCharacters: options.referenceCharacters ?? [...reference].length,
     incorrectCharacterErrors: finalAlignedCharacterErrors,
     incorrectWordErrors: mistakeAnalysis.words.filter((item) => item.type === 'substitution' || item.type === 'transposition' || item.type === 'capitalization').length,
     incorrectEntryEvents: correctedHistoricalErrors + finalAlignedCharacterErrors,

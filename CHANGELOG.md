@@ -2,6 +2,13 @@
 
 All notable changes to TYPE / AP — Typing Trainer are recorded here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Timed continuous practice and endurance now report completion against the starting passage instead of the entire continuous reference, which previously displayed `0.0%` after a full timed attempt.
+- Scored timed continuous attempts are no longer marked as insufficient for a performance result merely because the continuous reference spans the whole 350-passage library; the eligibility threshold uses the text a 60 WPM pace would cover in the active time, capped at the continuous reference length.
+
 ## [1.1.0] — 2026-12-25
 
 ### Added
