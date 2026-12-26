@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildContinuousPassage, filterPassages, passages, phase1Passages } from './passages';
-import { buildBackup,clearUserData,defaultSettings,loadSettings,normalizeSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,type CustomPassage,type Session,type StoredExam } from './storage';
+import { genericExamConfiguration, validateExamConfiguration } from './exam';
+import { EXAM_PROFILES_KEY, emptyExamProfileStore, loadExamProfileStore, persistExamProfileStore, upsertExamProfile } from './examProfiles';
+import { loadBackupStatus, recordBackupExported } from './backupStatus';
+import { buildBackup,clearUserData,defaultSettings,loadSettings,normalizeSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,validateBackup,type CustomPassage,type Session,type StoredExam } from './storage';
 
 describe('passage library', () => {
   it('contains 50 distinct original practice passages across categories and difficulty levels', () => {
@@ -83,12 +86,12 @@ describe('local persistence', () => {
     const passage:CustomPassage={id:'custom-one',title:'Custom record',category:'General English',difficulty:'Advanced',text:'A sufficiently long synthetic custom practice text.',origin:'custom',createdAt:'2026-12-20T00:00:00.000Z',updatedAt:'2026-12-20T00:00:00.000Z'};
     const generated:CustomPassage={...passage,id:'ai-one',title:'Mock generated',origin:'ai-generated'};
     await saveSession(session);await saveSession(timed);for(const record of [exam,...phase2])await saveExam(record);await saveCustomPassage(passage);await saveCustomPassage(generated);await savePlanCompletion({id:'plan-one',activityId:'activity-one',date:'2026-12-20',completedAt:'2026-12-20T02:00:00.000Z'});persistSettings({...defaultSettings,dailyPracticeMinutes:75,examinationDate:'2027-01-15'});
-    const backup=await buildBackup();expect(backup.schemaVersion).toBe(2);expect(backup.minimumAppVersion).toBe('Phase 5I');expect(backup.sessions).toHaveLength(2);expect(backup.exams).toHaveLength(5);expect(backup.customPassages).toHaveLength(2);expect(backup.planCompletions).toHaveLength(1);expect(JSON.stringify(backup)).not.toContain('AI_API_KEY');
+    const backup=await buildBackup();expect(backup.schemaVersion).toBe(3);expect(backup.minimumAppVersion).toBe('v1.1');expect(backup.sessions).toHaveLength(2);expect(backup.exams).toHaveLength(5);expect(backup.customPassages).toHaveLength(2);expect(backup.planCompletions).toHaveLength(1);expect(JSON.stringify(backup)).not.toContain('AI_API_KEY');
     await clearUserData();const result=await restoreBackup(JSON.parse(JSON.stringify(backup)));expect(Object.values(result.added).reduce((a,b)=>a+b,0)).toBe(10);const restoredSessions=await readSessions();const restoredExams=await readExams();const restoredPassages=await readCustomPassages();expect(restoredSessions.map((x)=>x.id).sort()).toEqual(['backup-session','backup-timed']);expect(restoredSessions.find((x)=>x.id==='backup-session')).toMatchObject({netWpm:28,accuracy:95,entryEvents:105,duration:120});expect(restoredExams.map((x)=>x.id).sort()).toEqual(['backup-accuracy','backup-drill','backup-endurance','backup-exam','backup-interrupted']);expect(restoredExams.find((x)=>x.id==='backup-interrupted')).toMatchObject({status:'interrupted',mode:'exam',metrics:{netWpm:28,accuracy:95}});expect(restoredExams.find((x)=>x.id==='backup-endurance')?.intervals).toEqual([{start:0,end:60,netWpm:28}]);expect(restoredPassages.map((x)=>x.id).sort()).toEqual(['ai-one','custom-one']);expect(restoredPassages.find((x)=>x.id==='ai-one')).toMatchObject({origin:'ai-generated',text:passage.text});expect((await readPlanCompletions())[0]?.id).toBe('plan-one');expect(loadSettings()).toMatchObject({dailyPracticeMinutes:75,examinationDate:'2027-01-15'});
     const again=await restoreBackup(backup);expect(Object.values(again.added).every((x)=>x===0)).toBe(true);
   });
   it('rejects malformed backup data before merging and keeps existing records intact',async()=>{
-    const s:Session={grossWpm:20,netWpm:18,accuracy:90,entered:10,correct:9,incorrect:1,correctedMistakes:0,remainingMistakes:1,errorPercentage:10,wordsTyped:2,entryEvents:10,correctEntryEvents:9,incorrectEntryEvents:1,historicalAccuracy:90,uncorrectedMistakes:1,completion:1,activeSeconds:10,id:'keep',passageId:'p-01',passageTitle:'Keep',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:10};await saveSession(s);persistSettings({...defaultSettings,targetWpm:71});const backup=await buildBackup();const invalid={...backup,schemaVersion:3,settings:{...defaultSettings,targetWpm:99}};await expect(restoreBackup(invalid)).rejects.toThrow(/before changing existing data/);expect((await readSessions()).map((x)=>x.id)).toEqual(['keep']);expect(loadSettings().targetWpm).toBe(71);
+    const s:Session={grossWpm:20,netWpm:18,accuracy:90,entered:10,correct:9,incorrect:1,correctedMistakes:0,remainingMistakes:1,errorPercentage:10,wordsTyped:2,entryEvents:10,correctEntryEvents:9,incorrectEntryEvents:1,historicalAccuracy:90,uncorrectedMistakes:1,completion:1,activeSeconds:10,id:'keep',passageId:'p-01',passageTitle:'Keep',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:10};await saveSession(s);persistSettings({...defaultSettings,targetWpm:71});const backup=await buildBackup();const invalid={...backup,schemaVersion:4,settings:{...defaultSettings,targetWpm:99}};await expect(restoreBackup(invalid)).rejects.toThrow(/before changing existing data/);expect((await readSessions()).map((x)=>x.id)).toEqual(['keep']);expect(loadSettings().targetWpm).toBe(71);
   });
   it('imports Phase 5H schema 1 backups and reports their inferred minimum version',async()=>{
     const backup=await buildBackup();const phase5h={...backup,schemaVersion:1 as const};delete (phase5h as {minimumAppVersion?:string}).minimumAppVersion;const checked=(await import('./storage')).validateBackup(phase5h);expect(checked.sourceSchemaVersion).toBe(1);expect(checked.minimumAppVersion).toBe('Phase 5H');expect(checked.warnings.join(' ')).toMatch(/This earlier backup format is supported/);await expect(restoreBackup(phase5h)).resolves.toMatchObject({added:{sessions:0,exams:0}});
@@ -105,5 +108,21 @@ describe('local persistence', () => {
   });
   it('upgrades a Phase 2 database without discarding its stores',async()=>{
     await new Promise<void>((resolve,reject)=>{const req=indexedDB.open('ap-typing-trainer',2);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('sessions'))req.result.createObjectStore('sessions',{keyPath:'id'});if(!req.result.objectStoreNames.contains('exams'))req.result.createObjectStore('exams',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;const tx=db.transaction(['sessions','exams'],'readwrite');tx.objectStore('sessions').put({id:'phase2-row',passageId:'p-01',passageTitle:'Retained',mode:'Practice',completedAt:'2026-12-20T00:00:00.000Z',duration:0,grossWpm:0,netWpm:0,accuracy:0,entered:0,correct:0,incorrect:0,correctedMistakes:0,remainingMistakes:0,errorPercentage:0,wordsTyped:0,completion:0,activeSeconds:0});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};req.onerror=()=>reject(req.error);});expect((await readSessions()).map((x)=>x.id)).toContain('phase2-row');expect(await readCustomPassages()).toEqual([]);
+  });
+  it('round-trips saved exam profiles in schema 3 backups while still accepting schema 2 backups',async()=>{
+    const config=validateExamConfiguration({...genericExamConfiguration,durationMinutes:10,preset:'custom'});
+    const saved=upsertExamProfile(emptyExamProfileStore,'My rules',config,new Date('2026-12-20T00:00:00.000Z'));
+    persistExamProfileStore(saved.store);recordBackupExported(1,new Date('2026-12-20T00:00:00.000Z'));
+    const backup=await buildBackup();expect(backup.schemaVersion).toBe(3);expect(backup.minimumAppVersion).toBe('v1.1');expect(backup.examProfiles).toHaveLength(1);
+    await clearUserData();expect(loadExamProfileStore().profiles).toEqual([]);expect(localStorage.getItem(EXAM_PROFILES_KEY)).toBeNull();expect(loadBackupStatus().lastBackupAt).toBeNull();
+    const restored=await restoreBackup(JSON.parse(JSON.stringify(backup)));expect(restored.added.examProfiles).toBe(1);
+    expect(loadExamProfileStore().profiles[0]).toMatchObject({name:'My rules',configuration:{durationMinutes:10,preset:'custom'}});
+    expect((await restoreBackup(backup)).added.examProfiles).toBe(0);
+    const legacy2={...JSON.parse(JSON.stringify(backup)),schemaVersion:2,minimumAppVersion:'Phase 5I'};delete legacy2.examProfiles;
+    const checked=validateBackup(legacy2);expect(checked.sourceSchemaVersion).toBe(2);expect(checked.backup.examProfiles).toEqual([]);expect(checked.counts.examProfiles).toBe(0);
+    await expect(restoreBackup(legacy2)).resolves.toMatchObject({added:{examProfiles:0}});
+    expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),examProfiles:[{id:'bad',name:'',configuration:config}]})).toThrow(/invalid or incompatible record/);
+    expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),examProfiles:'nope'})).toThrow(/invalid or incompatible record/);
+    expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),minimumAppVersion:'v2.0'})).toThrow(/newer app version/);
   });
 });

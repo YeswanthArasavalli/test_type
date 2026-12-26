@@ -1,7 +1,7 @@
 {
   "name": "typing-trainer",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.1.0",
   "description": "Local-first typing practice for court, legal, and administrative passage work.",
   "license": "MIT",
   "type": "module",
@@ -16,20 +16,28 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint src api e2e",
+    "lint": "oxlint --deny-warnings src api e2e scripts",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e:fast": "playwright test e2e/app.spec.ts e2e/local-features.spec.ts e2e/release-fixes.spec.ts e2e/accessibility.spec.ts e2e/quality.spec.ts",
+    "test:e2e:firefox": "npm run build && playwright test -c playwright.firefox.config.ts",
+    "verify:live": "node scripts/verify-live.mjs"
   },
   "dependencies": {
+    "@fontsource/dm-mono": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
@@ -37,6 +45,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",

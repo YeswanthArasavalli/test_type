@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { categories, filterPassages, passages, type Passage } from './passages';
+import { durationLabel } from './copy';
+import { PassagePreview } from './PassagePreview';
 import type { Settings } from './storage';
 import './StartTest.css';
 import { noPenaltyProfile, standardProfile, competitiveProfile, extremeProfile, normalizeScoringProfile, type ScoringProfile } from './scoring';
@@ -51,7 +53,7 @@ export default function StartTest({ page, settings, onStart, onLibrary }: {
       <div className="start-results-count" role="status">{choices.length} {choices.length === 1 ? 'passage' : 'passages'} available</div>
     </div>
     {choices.length > 0 ? <label>Practice passage<select aria-label="Practice passage" value={passage?.id ?? ''} onChange={(event) => setPassageId(event.target.value)}>{choices.map((item) => <option value={item.id} key={item.id}>{item.title} — {item.difficulty} · {item.category} · {item.text.length} chars · {item.id.slice(2)}</option>)}</select></label> : <p className="start-empty" role="status">No passages match these filters. Try another category or difficulty.</p>}
-    <label>Session length<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}><option value={0}>Normal practice (untimed)</option>{durations.map((duration) => <option key={duration} value={duration}>{duration} minutes</option>)}</select></label>
+    <label>Session length<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}><option value={0}>Normal practice (untimed)</option>{durations.map((duration) => <option key={duration} value={duration}>{durationLabel(duration)}</option>)}</select></label>
     <label>Scoring profile<select aria-label="Scoring profile" value={profileId} onChange={(event) => setProfileId(event.target.value)}><option value="no-penalty">No penalties</option><option value="standard">Standard</option><option value="competitive">Competitive</option><option value="extreme">Extreme</option><option value="custom">Custom</option></select></label>
     {profileId === 'no-penalty' && <p className="continuous-note">Unscored practice: errors are shown for learning, but no performance score is earned.</p>}
     {profileId !== 'no-penalty' && <p className="continuous-note">Invalid key actions count non-repeating F1–F12 presses. Navigation and modifier keys are permitted. A non-letter symbol typed where a letter is expected is counted once as invalid input.</p>}
@@ -60,7 +62,7 @@ export default function StartTest({ page, settings, onStart, onLibrary }: {
     <button className="primary-btn wide-btn" disabled={!passage} onClick={() => { if (passage) onStart(passage, minutes, activeProfile, pool); }}>Begin {minutes ? 'timed practice' : 'practice'} <span>→</span></button>
     <button className="text-link center-link" onClick={onLibrary}>Browse the passage library <span>→</span></button>
   </div><div className="start-preview">{passage ? <>
-    <div className="preview-label">PASSAGE PREVIEW</div><div className="preview-chip">{passage.category} <span>·</span> {passage.difficulty}</div>
-    <h3>{passage.title}</h3><p>{passage.text}</p><span className="preview-count">{passage.text.length} characters · synthetic practice material</span>
+    <div className="preview-label">PASSAGE PREVIEW</div>
+    <PassagePreview passage={passage} targetWpm={settings.targetWpm} showTitle />
   </> : <div className="start-empty-preview">Choose matching filters to see a passage preview.</div>}</div></div></div>;
 }

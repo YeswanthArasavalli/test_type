@@ -41,7 +41,7 @@ test('keyboard-driven production reproduction aligns one missing letter and one 
   await page.getByRole('button',{name:'Submit'}).click();
   await expect(page.locator('.p5-result')).toContainText('99.50 / 100');
   await expect(page.locator('.p5-result')).toContainText('1 / 0');
-  await expect(page.locator('.p2-compare-table').first()).toContainText('missing');
+  await expect(page.locator('.p2-compare-table').first()).toContainText('Missing character');
 
   await page.getByRole('button',{name:'Try again'}).click();
   await startCustomExam(page,'Phase 5F exact alignment passage');
@@ -49,7 +49,7 @@ test('keyboard-driven production reproduction aligns one missing letter and one 
   await page.getByRole('button',{name:'Submit'}).click();
   await expect(page.locator('.p5-result')).toContainText('99.50 / 100');
   await expect(page.locator('.p5-result')).toContainText('1 / 0');
-  await expect(page.locator('.p2-compare-table').first()).toContainText('extra');
+  await expect(page.locator('.p2-compare-table').first()).toContainText('Extra character');
 });
 
 test('custom scoring charges a Backspace deletion exactly once', async ({page}) => {
@@ -180,8 +180,9 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   await page.clock.install();
   await page.goto('/');
   await page.locator('.sidebar nav').getByRole('button',{name:'Accuracy Practice'}).click();
-  const passageOption=page.getByLabel('Passage').locator('option').filter({hasText:'Clear Communication'}).first();
-  await page.getByLabel('Passage').selectOption(await passageOption.getAttribute('value') ?? '');
+  const passageSelect=page.locator('.p2-select select');
+  const passageOption=passageSelect.locator('option').filter({hasText:'Clear Communication'}).first();
+  await passageSelect.selectOption(await passageOption.getAttribute('value') ?? '');
   const reference=await page.locator('.p2-passage').innerText();
   const partial=reference.slice(0,reference.indexOf('attachments.'))+'a';
   const answer=partial.replace('reader’s',"reader's");
@@ -191,7 +192,7 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   const accuracyResultText = await page.locator('.p5-result').innerText();
   expect(accuracyResultText.match(/Incomplete final word:/g)).toHaveLength(1);
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
-  await expect(page.locator('.p2-compare-table').first()).toContainText('punctuation');
+  await expect(page.locator('.p2-compare-table').first()).toContainText('Punctuation differs');
   await expect(page.locator('.p2-compare-table').last()).not.toContainText('reader');
 
   await page.getByRole('button',{name:'Return'}).click();
@@ -272,7 +273,7 @@ test('navigation is discoverable and stays inside each required viewport', async
   }
 });
 
-test('renders result symbols, missing markers, separators, arrows, and navigation as Unicode', async ({page}) => {
+test('renders result plain-language markers, separators, and navigation as Unicode', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('.nav-arrow')).toHaveText('›');
   await page.locator('.sidebar nav').getByRole('button',{name:'Typing Practice'}).click();
@@ -286,10 +287,13 @@ test('renders result symbols, missing markers, separators, arrows, and navigatio
   await expect(page.locator('.p5-inline-result')).toContainText('·');
   await expect(page.locator('.p5-inline-result')).toContainText('−');
   await expect(page.locator('.p5-inline-result')).toContainText('×');
-  await expect(page.locator('.p5-inline-result')).toContainText('∅');
-  await expect(page.locator('.p5-inline-result')).toContainText('→');
-  await expect(page.locator('.p5-inline-result')).toContainText('Character mistakes');
-  await expect(page.locator('.p5-inline-result')).toContainText('Word mistakes');
+  await expect(page.locator('.p5-inline-result')).toContainText('Mistake review');
+  await expect(page.locator('.p5-inline-result')).toContainText('Wrong word');
+  await expect(page.locator('.p5-inline-result')).toContainText('Missing character');
+  await expect(page.locator('.p5-inline-result')).not.toContainText('∅');
+  const shownTypes = await page.locator('.p5-inline-result .mistake-type').allTextContents();
+  expect(shownTypes.length).toBeGreaterThan(0);
+  expect(shownTypes.every((text) => !/^(substitution|transposition|missing|extra)$/i.test(text.trim()))).toBe(true);
   await expect(page.locator('.p5-inline-result')).not.toContainText(/Ã|Â|â/);
 });
 
@@ -328,7 +332,7 @@ test('actual reload recovers an exam and repeated reload cannot duplicate its re
   await page.getByRole('textbox',{name:'Examination typing input'}).pressSequentially('The Court');
   await page.reload();
   await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
-  await expect(page.getByRole('status')).toContainText('interrupted session was recovered');
+  await expect(page.getByRole('status').filter({ hasText: 'interrupted session was recovered' })).toContainText('interrupted session was recovered');
   await page.reload();
   await page.locator('.sidebar nav').getByRole('button',{name:'Practice History'}).click();
   await expect(page.locator('.history-row')).toHaveCount(1);
@@ -375,8 +379,8 @@ test('historical examination detail reads the saved scoring and target snapshots
   await expect(detail).toContainText('Target achievement');
   await expect(detail).toContainText('Deduction breakdown');
   await expect(detail).toContainText('Captured answer');
-  await expect(detail).toContainText('Incorrect words');
-  await expect(detail.getByRole('heading',{name:'Examination configuration'})).toBeVisible();
+  await expect(detail).toContainText('Word differences');
+  await expect(detail.getByRole('heading',{name:'Configuration summary'})).toBeVisible();
 });
 
 test('endurance reload recovery preserves captured text, elapsed time and interruption status', async ({page}) => {
@@ -574,7 +578,7 @@ test('printed reference is absent from active and interruption DOM and returns i
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await page.locator('.sidebar nav').getByRole('button',{name:'Practice History'}).click();
   await page.getByRole('button',{name:/View saved details/}).click();
-  await expect(page.getByRole('dialog')).toContainText('printed');
+  await expect(page.getByRole('dialog')).toContainText('Printed reference');
 });
 
 test('printed reference stays hidden with every feedback switch off after setup changes', async ({page}) => {
@@ -587,7 +591,7 @@ test('printed reference stays hidden with every feedback switch off after setup 
   const referenceText=await page.locator('.p2-passage').innerText(); await expect(page.locator('.p2-passage')).toBeVisible();
   await page.getByRole('button',{name:'Start examination'}).click();
   await expect(page.getByRole('textbox',{name:'Examination typing input'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Reasoned Decision'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'The Registry and the Missing Annexure'})).toBeVisible();
   await expect(page.locator('.p2-reference')).toHaveCount(0);
   await expect(page.locator('.p2-passage')).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toContain(referenceText);

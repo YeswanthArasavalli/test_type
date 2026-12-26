@@ -28,3 +28,13 @@ src/assets/vite.svg
 *.njsproj
 *.sln
 *.sw?
+
+# Test coverage output
+coverage
+
+# Local tooling and session transcripts
+.playwright-mcp/
+*-continue.txt
+
+.vercel
+.env*

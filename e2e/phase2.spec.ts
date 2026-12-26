@@ -41,7 +41,8 @@ test('generic exam config, hidden passage, restrictions, result snapshot, and re
   await expect(answer).toHaveValue('abcde');
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
-  await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Generic practice simulation');
+  await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Configuration summary');
+  await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('30 minutes');
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('Historical entry accuracy');
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/03-exam-result.png', fullPage: true });
   await page.reload();
@@ -140,7 +141,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.getByRole('button', { name: 'Targeted Drills' }).click();
   await expect(page.getByText(/General drill; there is not enough recurring error evidence/)).toBeVisible();
   await page.getByRole('button', { name: 'Accuracy Practice' }).click();
-  await page.getByLabel('Passage').selectOption('p-51');
+  await page.locator('.p2-select select').selectOption('p-51');
   const reference = (await page.locator('.p2-passage').textContent())!;
   const wrongAttempt = reference.replace(/e/g, 'x');
   await page.getByRole('button', { name: 'Start accuracy attempt' }).click();
@@ -192,8 +193,10 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.clock.fastForward(60_500);
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('textbox', { name: 'Examination typing input' })).toBeDisabled();
+  const pausedTimer = (await page.locator('.p2-active-head strong').textContent())!;
+  expect(pausedTimer).toMatch(/^0[34]:\d{2}$/);
   await page.clock.fastForward(120_000);
-  await expect(page.locator('.p2-active-head')).toContainText('04:00');
+  await expect(page.locator('.p2-active-head strong')).toHaveText(pausedTimer);
   await page.getByRole('button', { name: 'Resume' }).click();
   const enduranceInput = page.getByRole('textbox', { name: 'Examination typing input' });
   await enduranceInput.pressSequentially('def');
@@ -231,7 +234,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.getByLabel('Passage mode').selectOption('printed');
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.p2-passage')).toBeVisible();
-  await expect(page.locator('.p2-print-reference')).toHaveAttribute('data-title', 'Reasoned Decision');
+  await expect(page.locator('.p2-print-reference')).toHaveAttribute('data-title', 'The Registry and the Missing Annexure');
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/09-print-reference.png', fullPage: true });
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 390, height: 844 });

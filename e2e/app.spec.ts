@@ -4,7 +4,7 @@ test('dashboard, practice correction, result history, and reload persistence', a
   await page.clock.install();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Training dashboard' })).toBeVisible();
-  await expect(page.getByText('No sessions today')).toBeVisible();
+  await expect(page.getByText('No eligible scored sessions today')).toBeVisible();
   await page.getByRole('button', { name: /Passage Library/ }).click();
   await page.getByRole('button', { name: /Clear Communication/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -17,7 +17,7 @@ test('dashboard, practice correction, result history, and reload persistence', a
   await input.fill(text);
   await expect(page.getByRole('heading', { name: 'Good work. Keep going.' })).toBeVisible();
   await expect(page.getByText('Single passage completed')).toBeVisible();
-  await expect(page.getByText('100.0%', { exact: true })).toBeVisible();
+  await expect(page.locator('.result-grid').getByText('100.0%', { exact: true }).first()).toBeVisible();
   await expect(page.locator('.result-grid')).toContainText('CORRECTED MISTAKES');
   await expect(page.locator('.result-grid')).toContainText('1');
   await page.getByRole('button', { name: 'Practice History' }).click();

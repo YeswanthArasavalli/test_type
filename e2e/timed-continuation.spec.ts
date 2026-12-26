@@ -107,7 +107,7 @@ test('reference following off keeps later text navigable beyond 1,200 characters
   await expect(page.getByRole('button', { name: 'Next reference text' })).toBeEnabled();
   const before = await input.inputValue();
   await page.getByRole('button', { name: 'Next reference text' }).click();
-  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2000');
+  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2800');
   await expect(input).toHaveValue(before);
   expect(await page.locator('body').evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -119,7 +119,7 @@ test('reference following on advances its window beyond 1,200 characters while k
   const answer = run.text.slice(0, 1305);
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
   await input.fill(answer);
-  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2000');
+  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2800');
   await expect(input).toHaveValue(answer);
 });
 

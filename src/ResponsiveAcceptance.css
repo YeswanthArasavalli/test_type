@@ -34,13 +34,15 @@
   }
 
   .p2-filter-grid label,
-  .p2-filter-grid select {
+  .p2-filter-grid select,
+  .p2-filter-grid input[type="search"] {
     box-sizing: border-box;
     min-width: 0;
     max-width: 100%;
   }
 
-  .p2-filter-grid select {
+  .p2-filter-grid select,
+  .p2-filter-grid input[type="search"] {
     width: 100%;
   }
 }

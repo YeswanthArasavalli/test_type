@@ -43,10 +43,12 @@ export function filterAnalyticsRecords(records: AnalyticsRecord[], filters: Anal
 
 export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const completed = records.filter((r) => r.status === 'completed');
- const scored = completed.filter((r) => r.scoringProfileId !== 'no-penalty');
+ const scored = completed.filter((r) => r.scoringProfileId !== 'no-penalty' && r.score?.performanceEligible !== false);
+ const speedRows = scored.filter((r) => r.durationSeconds >= 10);
  const duration = completed.reduce((n,r) => n + r.durationSeconds, 0);
- const scoredDuration = scored.reduce((n,r) => n + r.durationSeconds, 0);
- const weightedSpeed = scoredDuration ? scored.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0) / scoredDuration : null;
+ const scoredDuration = speedRows.reduce((n,r) => n + r.durationSeconds, 0);
+ const weightedSpeed = scoredDuration ? speedRows.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0) / scoredDuration : null;
+ const weightedNetSpeed = scoredDuration ? speedRows.reduce((n,r) => n + r.metrics.netWpm * r.durationSeconds, 0) / scoredDuration : null;
  const applicable = completed.filter((r) => r.entryMetricsAvailable && r.metrics.entryEvents > 0);
  const eventDenominator = applicable.reduce((n,r) => n + r.metrics.entryEvents, 0);
  const correctEvents = applicable.reduce((n,r) => n + r.metrics.correctEntryEvents, 0);
@@ -60,7 +62,7 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const byDay = new Map<string, AnalyticsRecord[]>();
  for (const r of completed) { const d = new Date(r.finishedAt); const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; byDay.set(key,[...(byDay.get(key) ?? []),r]); }
  const trend = [...byDay.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([date, items]) => {
-  const scoredItems = items.filter((r) => r.scoringProfileId !== 'no-penalty');
+  const scoredItems = items.filter((r) => r.scoringProfileId !== 'no-penalty' && r.score?.performanceEligible !== false);
   const minutes = scoredItems.reduce((n,r) => n + r.durationSeconds, 0) / 60;
   const weighted = scoredItems.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0);
   const rows = items.filter((r) => r.entryMetricsAvailable);
@@ -72,11 +74,11 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
   const allCorrect = finalRows.reduce((n,r) => n + r.metrics.correct, 0);
   return { date, sessions:items.length, minutes, averageSessionWpm:scoredItems.length ? scoredItems.reduce((n,r) => n + r.metrics.netWpm,0)/scoredItems.length : null, weightedGrossWpm:minutes ? weighted / (minutes*60) : null, historicalAccuracy:events ? correct/events*100 : null, historicalCoverage:rows.length, finalAccuracy:allEntered ? allCorrect/allEntered*100 : null, errorRate:events ? wrong/events*100 : null, correctionsPerMinute:minutes ? scoredItems.reduce((n,r) => n + r.metrics.correctedMistakes,0)/minutes : 0 };
  });
- const wpm = scored.map((r) => r.metrics.netWpm);const acc=scored.filter((r)=>r.metrics.entered>0).map((r)=>r.metrics.accuracy);
- const long = scored.filter((r) => r.durationSeconds >= 600 && ['timed','endurance','exam'].includes(r.type));
- const short = scored.filter((r) => r.durationSeconds > 0 && r.durationSeconds <= 300);
- const exams = scored.filter((r) => r.type === 'exam');
- const endurance = scored.filter((r) => r.type === 'endurance');
+ const wpm = speedRows.map((r) => r.metrics.netWpm);const acc=speedRows.filter((r)=>r.metrics.entered>0).map((r)=>r.metrics.accuracy);
+ const long = speedRows.filter((r) => r.durationSeconds >= 600 && ['timed','endurance','exam'].includes(r.type));
+ const short = speedRows.filter((r) => r.durationSeconds > 0 && r.durationSeconds <= 300);
+ const exams = speedRows.filter((r) => r.type === 'exam');
+ const endurance = speedRows.filter((r) => r.type === 'endurance');
  const meanLong = long.length ? long.reduce((n,r) => n+r.metrics.netWpm,0)/long.length : null;
  const variance = long.length > 1 ? long.reduce((n,r) => n + (r.metrics.netWpm - meanLong!)**2,0)/long.length : null;
  const standardDeviation=(values:number[])=>values.length>1?Math.sqrt(values.reduce((n,x)=>n+(x-values.reduce((a,b)=>a+b,0)/values.length)**2,0)/values.length):null;
@@ -85,7 +87,7 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
  return {
   records:records.length, completed:completed.length, interrupted:records.filter((r) => r.status === 'interrupted').length, empty:records.filter((r) => r.status === 'empty').length, unsupported:records.filter((r) => !['completed','interrupted','empty'].includes(r.status)).length,
   activeSeconds:duration, averageSessionWpm:wpm.length ? wpm.reduce((a,b) => a+b,0)/wpm.length : null,
-  weightedGrossWpm:weightedSpeed, bestWpm:wpm.length ? Math.max(...wpm) : null,
+  weightedGrossWpm:weightedSpeed, weightedNetWpm:weightedNetSpeed, bestWpm:wpm.length ? Math.max(...wpm) : null,
   historicalAccuracy:eventDenominator ? correctEvents/eventDenominator*100 : null, historicalCoverage:applicable.length,
   historicalSessions:completed.filter((r) => r.entryMetricsAvailable).length,
   finalAccuracy:finalAnswerCharacters ? correctChars/finalAnswerCharacters*100 : null, entered:typedChars, entryEvents:applicable.reduce((n,r) => n+r.metrics.entryEvents,0), incorrectEvents,

@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest an improvement to practice, accessibility, scoring transparency, or contributor experience.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or candidate need
+      description: What is difficult or missing today, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior you want and any alternatives considered.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Practice or scoring
+        - Examination simulation
+        - Accessibility
+        - Privacy, offline, or PWA
+        - Analytics or history
+        - Content or passages
+        - Documentation or tooling
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and risks
+      description: Consider local-first/privacy principles, exam affiliation, scoring transparency, and accessibility. Do not include copyrighted or official examination text.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This request does not require copying official examination papers, judgments, or copyrighted passages.
+          required: true
