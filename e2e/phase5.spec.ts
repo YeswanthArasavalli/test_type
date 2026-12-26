@@ -63,7 +63,7 @@ test('all global feedback controls persist disabled while scoring and final anal
   await expect(page.locator('.p5-result')).toContainText('Final score');
   await expect(page.getByRole('heading', { name:'Detailed mistake analysis' })).toBeVisible();
   await expect(page.locator('.p2-compare-table').first()).toContainText('X');
-  await expect(page.locator('.p2-compare-table').nth(1)).toContainText('substitution');
+  await expect(page.locator('.p2-compare-table').nth(1)).toContainText('Wrong word');
 });
 
 test('accelerated ten-minute printed exam retains scoring, correction, and interruption evidence', async ({ page }) => {

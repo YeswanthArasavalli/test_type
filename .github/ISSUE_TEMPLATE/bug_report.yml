@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a reproducible problem in the app, tests, or documentation.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve the trainer. Never include real examination papers, candidate records, personal data, or API keys.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the problem and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      placeholder: "1.0.0 or commit SHA"
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome / Chromium
+        - Edge
+        - Firefox
+        - Safari
+        - Other (describe below)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and device
+      placeholder: "Windows 11 desktop, physical keyboard"
+  - type: textarea
+    id: accessibility
+    attributes:
+      label: Accessibility details (if applicable)
+      description: Assistive technology, keyboard-only or zoom steps, and focus behavior.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors or screenshots
+      description: Remove personal data, secrets, and real session records before attaching.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed real candidate data, examination material, and secrets from this report.
+          required: true

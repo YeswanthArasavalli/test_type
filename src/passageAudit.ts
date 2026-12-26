@@ -1,4 +1,4 @@
-import type { Passage } from './passages';
+import type { Passage } from './passages.ts';
 
 export type PassageInventoryRow = { id: string; title: string; category: string; difficulty: Passage['difficulty']; characterCount: number; actualWordCount: number; standardizedWordCount: number; paragraphCount: number; minutesAt45Wpm: number; minutesAt48Wpm: number; minutesAt50Wpm: number; minutesAt55Wpm: number; minutesAt60Wpm: number; minutesAt75Wpm: number; provenance: 'original synthetic practice material' };
 const wordPattern = /[\p{L}\p{N}]+(?:[\u2019'.-][\p{L}\p{N}]+)*/gu;

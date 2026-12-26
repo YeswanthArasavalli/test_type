@@ -136,9 +136,11 @@ function paragraph(index:number,category:Category,difficulty:Passage['difficulty
   const closing = closurePool[mixSeed(index,part,97) % closurePool.length]!(x, ref);
   return `${sentences.join(' ')} ${closing}`;
 }
+const usedTitles=new Set<string>();
+function uniquePassageTitle(theme:string,seed:number){for(let step=0;step<titleEndings.length;step++){const candidate=`${theme}: ${titleEndings[(seed+step)%titleEndings.length]}`;if(!usedTitles.has(candidate)){usedTitles.add(candidate);return candidate;}}let suffix=2;while(usedTitles.has(`${theme} (${suffix})`))suffix++;const fallback=`${theme} (${suffix})`;usedTitles.add(fallback);return fallback;}
 function createPassage(index:number,category:Category,withinCategory:number):Passage{
  const difficulty=difficultyFor(index);let bin=0;let cursor=index;for(;bin<countByBin.length;bin++){if(cursor<countByBin[bin]!)break;cursor-=countByBin[bin]!;}const paragraphs=paragraphCounts[bin] ?? 2;
- const title=`${scenario(index,category,0).theme}: ${pick(titleEndings,mixSeed(index,withinCategory,19))}`;
+ const title=uniquePassageTitle(scenario(index,category,0).theme,mixSeed(index,withinCategory,19));
  const roleRanges:[[number,number],[number,number],[number,number],[number,number],[number,number]]=[[6,7],[5,6],[5,6],[6,7],[5,6]];
  const rolesPerParagraph=roleRanges[bin]![index%3===0?0:1];
  const text=Array.from({length:paragraphs},(_,i)=>paragraph(index,category,difficulty,i,rolesPerParagraph)).join('\n\n');

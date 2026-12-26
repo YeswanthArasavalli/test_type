@@ -1,5 +1,5 @@
-import { buildGenerationPrompt,validateGenerationInput,validateGeneratedText } from '../src/aiGeneration';
-import { standardizedWordCount } from '../src/passageAudit';
+import { buildGenerationPrompt,validateGenerationInput,validateGeneratedText } from '../src/aiGeneration.ts';
+import { standardizedWordCount } from '../src/passageAudit.ts';
 type Request={method?:string;headers:Record<string,string|string[]|undefined>;body?:unknown;socket?:{remoteAddress?:string}};
 type Response={status:(code:number)=>Response;setHeader:(name:string,value:string)=>void;json:(value:unknown)=>void};
 type Env=Record<string,string|undefined>;

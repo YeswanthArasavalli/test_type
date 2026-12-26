@@ -1,0 +1,9 @@
+qa
+.playwright-mcp
+coverage
+dist
+test-results
+playwright-report
+2026-12-25-184502-continue.txt
+e2e
+docs

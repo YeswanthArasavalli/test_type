@@ -86,3 +86,30 @@ describe('analytics aggregation', () => {
   expect(filterAnalyticsRecords(rows,{period:'custom',from:'2026-06-01',to:'2026-06-30',category:'Legal English',difficulty:'Advanced'},today).map((x)=>x.id)).toContain('today');
  });
 });
+
+describe('performance eligibility in analytics', () => {
+  const score = (performanceEligible: boolean) => ({ performanceEligible, grossScore:100, characterErrorDeduction:0, wordErrorDeduction:0, typingMistakeDeduction:0, invalidKeyDeduction:0, correctionDeduction:0, backspaceDeduction:0, deletedCharacterDeduction:0, omittedWordDeduction:0, extraWordDeduction:0, totalDeductions:0, finalScore:100, maximumMarks:100, scorePercentage:100, formula:'test formula' });
+  it('excludes insufficient scored attempts from averages, best speed, accuracy, and score profile evidence', () => {
+    const insufficient = record({ id:'insufficient', scoringProfileId:'standard', scoringProfileName:'Standard', durationSeconds:60, metrics:{ ...record({}).metrics, grossWpm:100, netWpm:100, accuracy:100, entered:1, correct:1, incorrect:0, completion:1 }, score: score(false), editing:{ backspaceActions:1, deleteActions:0, deletedCharacters:0, selectionReplacements:0, undoActions:0, redoActions:0 } });
+    const only = aggregateAnalytics([insufficient]);
+    expect(only).toMatchObject({ records:1, completed:1, activeSeconds:60, averageSessionWpm:null, weightedGrossWpm:null, bestWpm:null, finalAccuracy:null });
+    expect(only.weightedNetWpm).toBeNull();
+    expect(only.scoreProfiles).toHaveLength(0);
+    expect(only.editingSummary.backspaceActions).toBe(1);
+    const eligible = record({ id:'eligible', scoringProfileId:'standard', scoringProfileName:'Standard', durationSeconds:60, metrics:{ ...record({}).metrics, grossWpm:40, netWpm:30, accuracy:95, entered:20, correct:19, incorrect:1 }, score: score(true) });
+    const mixed = aggregateAnalytics([insufficient, eligible]);
+    expect(mixed).toMatchObject({ completed:2, activeSeconds:120, averageSessionWpm:30, weightedGrossWpm:40, bestWpm:30, finalAccuracy:95 });
+    expect(mixed.scoreProfiles).toHaveLength(1);
+    expect(mixed.scoreProfiles[0]).toMatchObject({ id:'standard', sessions:1, averageScore:100 });
+  });
+  it('weights average net speed by active time and ignores sub-10-second speed noise', () => {
+    const a = record({ id:'a', scoringProfileId:'standard', durationSeconds:60, metrics:{ ...record({}).metrics, grossWpm:60, netWpm:50 } });
+    const b = record({ id:'b', scoringProfileId:'standard', durationSeconds:540, metrics:{ ...record({}).metrics, grossWpm:30, netWpm:25 } });
+    const blip = record({ id:'blip', scoringProfileId:'standard', durationSeconds:2, metrics:{ ...record({}).metrics, grossWpm:500, netWpm:400 } });
+    const stats = aggregateAnalytics([a,b,blip]);
+    expect(stats.averageSessionWpm).toBe(37.5);
+    expect(stats.weightedNetWpm).toBeCloseTo(27.5);
+    expect(stats.weightedGrossWpm).toBe(33);
+    expect(stats.bestWpm).toBe(50);
+  });
+});

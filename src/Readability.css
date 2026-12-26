@@ -1,0 +1,41 @@
+/* Accessibility utilities, readable minimum text sizes, and shared modal polish. */
+.skip-link{position:fixed;left:12px;top:-80px;z-index:100;background:#234e9b;color:#fff;padding:10px 14px;border-radius:6px;font:600 13px 'DM Sans',Arial,sans-serif;text-decoration:none;box-shadow:0 4px 16px #17233844}
+.skip-link:focus{top:12px}
+.guide-button{border:1px solid #d5dde8;background:#fff;color:#294f94;border-radius:6px;padding:6px 11px;font:600 12px 'DM Sans',Arial,sans-serif}
+.guide-button:hover{background:#f2f6fd}
+.guide-button:focus-visible{outline:3px solid #85aef7;outline-offset:2px}
+.main:focus{outline:none}
+.p2-passage:focus-visible{outline:3px solid #4c6eaa;outline-offset:3px;border-radius:4px}
+.p2-checks input[type="checkbox"],.p2-check input[type="checkbox"],.phase5-feedback-grid input[type="checkbox"],.settings-section input[type="checkbox"]{width:24px;height:24px;min-width:24px;min-height:24px;flex:0 0 24px;accent-color:#3158d5;cursor:pointer}
+.p2-checks label,.p2-check{gap:9px;min-height:32px}
+.p3-start-here{border-color:#b8cbe5;background:#f4f8ff}
+.p3-start-here h2{margin-bottom:8px}
+.p3-start-here p{color:#3f4c60;font-size:13px;line-height:1.55;margin:0 0 12px}
+.p3-start-here .p3-actions{gap:10px}
+.p3-confirm-modal{max-width:520px}
+.p3-confirm-modal h2{margin:0 0 10px;font:600 24px Georgia,serif;color:#183b4c}
+.p3-confirm-modal p{color:#3f4c60;font-size:13px;line-height:1.6;margin:0 0 18px}
+.p3-confirm-modal .p3-actions{justify-content:flex-end}
+.p3-confirm-modal button:focus-visible{outline:3px solid #4c9db0;outline-offset:2px}
+
+/* Candidate-facing copy should stay readable even for secondary labels. */
+.brand small{font-size:11px}
+.nav-label,.eyebrow,.stat-label,.target-overline,.live-stats>div>span,.typing-panel-head,.input-foot,.metric-strip>div>span,.preview-label,.history-head,.result-grid>div>span{font-size:11px;line-height:1.35}
+.nav-item{font-size:12px}
+.sidebar-foot,.target-foot,.target-reading span,.today-label,.history-row,.filter-bar label,.modal-actions label,.start-copy label,.settings-fields label,.typing-category,.small-control,.finish-btn,.results-count,.period-pill,.difficulty,.passage-category,.passage-card-foot,.start-copy>p,.start-preview>p,.preview-count,.preview-chip,.length-hint,.typing-input,.result-card>p,.empty-state p,.settings-section>div:first-child p,.benchmark-footnote,.p2-meta,.p2-boundary,.p2-checks label,.p2-check,.p2-warning,.p3-title small,.p3-stat>span,.p3-stat small,.p3-table th,.p3-passage-list article small,.p3-passage-list article p,.p3-bars span,.p3-note,.p3-card label{font-size:12px}
+.passage-card>p,.p3-activity-body p,.p3-data-grid p,.p3-danger-zone p,.p3-error,.p3-status,.p3-inline-note{font-size:13px}
+.metric-note,.benchmark-note,.length-hint{font-size:12px;line-height:1.55}
+.passage-card>p{line-height:1.65}
+.p3-card h3{font-size:16px}
+.p3-modal{padding:24px}
+.p3-modal button{min-height:38px}
+.small-control,.finish-btn{padding:9px 12px}
+.nav-label,.typing-panel-head,.input-foot,.history-head,.result-grid>div>span,.metric-strip>div>span{letter-spacing:.7px}
+@media(max-width:760px){
+  .nav-item{font-size:10px}
+  .metric-strip>div>span,.result-grid>div>span,.live-stats>div>span{font-size:11px}
+  .small-control,.finish-btn{font-size:11px;padding:8px 10px}
+  .topbar{padding:0 12px}
+  .today-label{display:none}
+  .guide-button{padding:5px 9px}
+}
