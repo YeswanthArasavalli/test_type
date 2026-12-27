@@ -30,6 +30,7 @@ test('targeted drill live metrics match its submitted final answer', async ({ pa
   await expect(page.locator('.p2-live')).toContainText('Remaining 0');
   await page.screenshot({ path: 'test-results/qa-evidence/acceptance-drill-live.png', fullPage: true });
   await page.getByRole('button', { name: 'Submit attempt' }).click();
+  await page.locator('details.forensics-disclosure summary').click();
   const resultMetrics = await page.locator('.p2-results').first().innerText();
   expect(resultMetrics).toMatch(/Final-answer accuracy\s*100%/);
   expect(resultMetrics).toMatch(/Historical entry accuracy\s*100%/);
@@ -67,7 +68,7 @@ test('exam and passage-library controls fit the complete requested width matrix'
 
 test('real five-minute endurance expiry reconciles active intervals and second-tab ownership', async ({ page, context }) => {
   test.setTimeout(380_000);
-  await page.goto('/'); await openSection(page, 'Endurance Training'); await page.getByLabel('Minutes').selectOption('5');
+  await page.goto('/'); await openSection(page, 'Endurance Training'); await page.getByRole('combobox', { name: 'Minutes' }).selectOption('5');
   const reference = [...((await page.locator('.p2-passage').textContent()) ?? '')];
   await page.getByRole('button', { name: 'Start endurance session' }).click();
   const input = page.getByRole('textbox', { name: 'Examination typing input' }); let offset = 0;
@@ -88,7 +89,7 @@ test('real five-minute endurance expiry reconciles active intervals and second-t
 });
 
 test('manual endurance completion retains its real partial final interval', async ({ page }) => {
-  await page.goto('/'); await openSection(page, 'Endurance Training'); await page.getByLabel('Minutes').selectOption('5');
+  await page.goto('/'); await openSection(page, 'Endurance Training'); await page.getByRole('combobox', { name: 'Minutes' }).selectOption('5');
   const reference = [...((await page.locator('.p2-passage').textContent()) ?? '')]; await page.getByRole('button', { name: 'Start endurance session' }).click();
   await page.getByRole('textbox', { name: 'Examination typing input' }).pressSequentially(reference.slice(0, 12).join('')); await page.waitForTimeout(3_500);
   await page.getByRole('button', { name: 'Finish endurance session' }).click(); await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();

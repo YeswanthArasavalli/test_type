@@ -86,7 +86,7 @@ describe('deterministic mistake alignment', () => {
   });
   it('does not reconcile standalone punctuation in the unattempted suffix of a full continuous library reference', () => {
     const run=buildContinuousPassage(passages[0]!);
-    expect(run.passageIds).toHaveLength(350);
+    expect(run.passageIds).toHaveLength(passages.length);
     const reference=`${run.text}\n\n, and continue.`;
     const result=analyzeMistakes(reference,`X`);
     const attemptedOnly=analyzeMistakes(reference[0]!,`X`);

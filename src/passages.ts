@@ -1,7 +1,10 @@
 export type PassageBoundary = { id: string; title: string; start: number; end: number };
-export type Passage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; provenance?: string; passageIds?: string[]; passageBoundaries?: PassageBoundary[] };
+export type PassageTier = 'Very Short' | 'Short' | 'Medium' | 'Long';
+export type PassageSourceFilter = 'All' | 'On-Screen' | 'Hard Copy';
+export type Passage = { id: string; title: string; category: string; difficulty: 'Intermediate' | 'Advanced' | 'Expert'; text: string; tier?: PassageTier; hardCopy?: boolean; provenance?: string; passageIds?: string[]; passageBoundaries?: PassageBoundary[] };
 import { longFormPassages } from './longPassages.ts';
 import { phase5Passages } from './phase5Passages.ts';
+import { curatedPassages } from './passagesV2/index.ts';
 import { standardizedWordCount } from './passageAudit.ts';
 
 const rows: Array<[string, string, Passage['difficulty'], string]> = [
@@ -58,17 +61,27 @@ const rows: Array<[string, string, Passage['difficulty'], string]> = [
 ];
 
 const canonicalCategory = (category:string) => category === 'Judgments & Orders' ? 'Judgments and Orders' : ['Formal Reports','Public Administration','Administrative Inquiries'].includes(category) ? 'Government Administration' : category === 'Procedural Notices' ? 'Court Proceedings' : category === 'Legal Submissions' ? 'Legal English' : category === 'Government Correspondence' ? 'Official Correspondence' : category;
-export const phase1Passages: Passage[] = rows.map(([title, category, difficulty, text], i) => ({ id: `p-${String(i + 1).padStart(2, '0')}`, title, category:canonicalCategory(category), difficulty, text, provenance:'original synthetic practice material' }));
-export const passages: Passage[] = [...phase1Passages, ...longFormPassages.map((p)=>({...p,category:canonicalCategory(p.category),provenance:'original synthetic practice material'})), ...phase5Passages];
+const legacyTier = (text: string): PassageTier => text.length < 340 ? 'Very Short' : 'Medium';
+export const phase1Passages: Passage[] = rows.map(([title, category, difficulty, text], i) => ({ id: `p-${String(i + 1).padStart(2, '0')}`, title, category:canonicalCategory(category), difficulty, text, tier: legacyTier(text), hardCopy: false, provenance:'original synthetic practice material' }));
+export const passages: Passage[] = [
+  ...phase1Passages,
+  ...longFormPassages.map((p)=>({...p,category:canonicalCategory(p.category),tier:legacyTier(p.text),hardCopy:false,provenance:'original synthetic practice material'})),
+  ...phase5Passages.map((p)=>({...p,tier:legacyTier(p.text),hardCopy:false})),
+  ...curatedPassages.map((p)=>({...p,hardCopy:false,provenance:'curated original synthetic practice material'})),
+];
 export const categories = [...new Set(passages.map((p) => p.category))];
-export function filterPassages(category = 'All', difficulty = 'All', length = 'All lengths') {
-  return passages.filter((p) => (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) &&
-    (length === 'All lengths' || (length === 'Short' ? p.text.length < 340 : length === 'Medium' ? p.text.length >= 340 && p.text.length < 520 : p.text.length >= 520)));
+export function passageTier(p: Pick<Passage, 'tier' | 'text'>): PassageTier { return p.tier ?? legacyTier(p.text); }
+export function isHardCopy(p: Pick<Passage, 'hardCopy'>): boolean { return p.hardCopy === true; }
+export function passageSourceLabel(p: Pick<Passage, 'hardCopy'>): 'Hard Copy' | 'On-Screen' { return isHardCopy(p) ? 'Hard Copy' : 'On-Screen'; }
+export function filterPassages(category = 'All', difficulty = 'All', length = 'All lengths', source: PassageSourceFilter = 'All', pool: Passage[] = passages) {
+  return pool.filter((p) => (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) &&
+    (length === 'All lengths' || length === 'All' || passageTier(p) === length) &&
+    (source === 'All' || (source === 'Hard Copy' ? isHardCopy(p) : !isHardCopy(p))));
 }
-export function filterExamPassages(options: { category?: string; difficulty?: string; minStandardizedWords?: number; maxStandardizedWords?: number; durationMinutes?: number; targetWpm?: number; suitableOnly?: boolean } = {}) {
- const { category = 'All', difficulty = 'All', minStandardizedWords = 0, maxStandardizedWords = Infinity, durationMinutes = 0, targetWpm = 45, suitableOnly = false } = options;
+export function filterExamPassages(options: { category?: string; difficulty?: string; minStandardizedWords?: number; maxStandardizedWords?: number; durationMinutes?: number; targetWpm?: number; suitableOnly?: boolean; source?: PassageSourceFilter } = {}) {
+ const { category = 'All', difficulty = 'All', minStandardizedWords = 0, maxStandardizedWords = Infinity, durationMinutes = 0, targetWpm = 45, suitableOnly = false, source = 'All' } = options;
  const required = Math.max(0, durationMinutes * targetWpm);
- return passages.filter((p) => { const words = standardizedWordCount(p.text); return (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) && words >= minStandardizedWords && words <= maxStandardizedWords && (!suitableOnly || words >= required); });
+ return passages.filter((p) => { const words = standardizedWordCount(p.text); return (category === 'All' || p.category === category) && (difficulty === 'All' || p.difficulty === difficulty) && (source === 'All' || (source === 'Hard Copy' ? isHardCopy(p) : !isHardCopy(p))) && words >= minStandardizedWords && words <= maxStandardizedWords && (!suitableOnly || words >= required); });
 }
 export function buildContinuousPassage(start: Passage, pool: Passage[] = passages) {
   const unique = [...new Map(pool.filter((p) => p.id !== start.id).map((p) => [p.id, p])).values()];
@@ -76,12 +89,12 @@ export function buildContinuousPassage(start: Passage, pool: Passage[] = passage
   const remaining = unique.filter((p) => p.category !== start.category || p.difficulty !== start.difficulty);
   const ordered = [start, ...preferred, ...remaining];
   let cursor = 0;
+  const texts = ordered.map((p) => keyboardFriendlyPracticeText(p.text));
   const passageBoundaries = ordered.map((p, index) => {
-    const text = keyboardFriendlyPracticeText(p.text);
-    const boundary = { id: p.id, title: p.title, start: cursor, end: cursor + text.length };
+    const boundary = { id: p.id, title: p.title, start: cursor, end: cursor + texts[index].length };
     cursor = boundary.end + (index < ordered.length - 1 ? 2 : 0);
     return boundary;
   });
-  return { ...start, title: `${start.title} · continuous set`, text: ordered.map((p) => keyboardFriendlyPracticeText(p.text)).join('\n\n'), passageIds: ordered.map((p) => p.id), passageBoundaries };
+  return { ...start, title: `${start.title} · continuous set`, text: texts.join('\n\n'), passageIds: ordered.map((p) => p.id), passageBoundaries };
 }
 export function keyboardFriendlyPracticeText(text: string) { return text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"'); }

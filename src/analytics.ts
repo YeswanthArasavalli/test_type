@@ -8,13 +8,13 @@ export type AnalyticsRecord = {
  id: string; passageId: string; passageTitle: string; category: string; difficulty: string;
  type: ActivityType; status: string; startedAt: string; finishedAt: string;
  durationSeconds: number; metrics: Metrics; entryMetricsAvailable: boolean;
- score?: ScoreResult; scoringProfileId?: string; scoringProfileName?: string; editing?: EditingStatistics; interruptionSeconds?: number; feedbackMode?: string; targetWpm?: number;
+ score?: ScoreResult; scoringProfileId?: string; scoringProfileName?: string; editing?: EditingStatistics; interruptionSeconds?: number; feedbackMode?: string; targetWpm?: number; hardCopy?: boolean; legacyRecord?: boolean; legacyReason?: string;
 };
-export type AnalyticsFilters = { period: 'today' | '7d' | '30d' | 'all' | 'custom'; from?: string; to?: string; type?: 'all' | ActivityType; category?: string; difficulty?: string; minDuration?: number; maxDuration?: number; status?: 'all' | 'completed' | 'interrupted' | 'empty' | 'unsupported' };
+export type AnalyticsFilters = { period: 'today' | '7d' | '30d' | 'all' | 'custom'; from?: string; to?: string; type?: 'all' | ActivityType; category?: string; difficulty?: string; minDuration?: number; maxDuration?: number; status?: 'all' | 'completed' | 'interrupted' | 'empty' | 'unsupported'; source?: 'all' | 'hard-copy' | 'on-screen' };
 
 export function unifyRecords(sessions: Session[], exams: StoredExam[], passageMeta: Map<string, { category: string; difficulty: string }> = new Map()): AnalyticsRecord[] {
- const normal = sessions.map((s): AnalyticsRecord => ({ id:s.id, passageId:s.passageId, passageTitle:s.passageTitle, category:passageMeta.get(s.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(s.passageId)?.difficulty ?? 'Unknown', type:s.mode === 'Practice' ? 'normal' : 'timed', status:s.entered > 0 ? 'completed' : 'empty', startedAt:new Date(Date.parse(s.completedAt) - s.duration * 1000).toISOString(), finishedAt:s.completedAt, durationSeconds:s.duration, metrics:s, entryMetricsAvailable:s.entryMetricsAvailable ?? (Number.isFinite(s.entryEvents) && Number.isFinite(s.correctEntryEvents) && Number.isFinite(s.incorrectEntryEvents) && Number.isFinite(s.historicalAccuracy)), score:s.score, scoringProfileId:s.scoringProfile?.id, scoringProfileName:s.scoringProfile?.name, editing:s.editing, targetWpm:s.trainingSnapshot?.targetWpm, feedbackMode:s.trainingSnapshot ? Object.values(s.trainingSnapshot.feedback).every((v)=>!v) ? 'blind' : 'guided' : undefined }));
- const phase2 = exams.map((r): AnalyticsRecord => { const type: ActivityType = r.mode === 'exam' ? 'exam' : r.mode; const duration = Math.max(0, r.metrics.activeSeconds ?? 0); const cfg = r.configuration as { preset?: string; interruptionSeconds?: number; feedback?: Record<string,boolean> } | null; return { id:r.id, passageId:r.passageId, passageTitle:r.passageTitle, category:passageMeta.get(r.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(r.passageId)?.difficulty ?? 'Unknown', type, status:r.status, startedAt:r.startedAt, finishedAt:r.finishedAt, durationSeconds:duration, metrics:r.metrics, entryMetricsAvailable:Number.isFinite(r.metrics.entryEvents) && Number.isFinite(r.metrics.correctEntryEvents) && Number.isFinite(r.metrics.incorrectEntryEvents) && Number.isFinite(r.metrics.historicalAccuracy), score:r.score, scoringProfileId:r.scoringProfile?.id, scoringProfileName:r.scoringProfile?.name, editing:r.editing, interruptionSeconds:r.interruptionSeconds, feedbackMode:cfg?.preset }; });
+ const normal = sessions.map((s): AnalyticsRecord => ({ id:s.id, passageId:s.passageId, passageTitle:s.passageTitle, category:passageMeta.get(s.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(s.passageId)?.difficulty ?? 'Unknown', type:s.mode === 'Practice' ? 'normal' : 'timed', status:s.entered > 0 ? 'completed' : 'empty', startedAt:new Date(Date.parse(s.completedAt) - s.duration * 1000).toISOString(), finishedAt:s.completedAt, durationSeconds:s.duration, metrics:s, entryMetricsAvailable:s.entryMetricsAvailable ?? (Number.isFinite(s.entryEvents) && Number.isFinite(s.correctEntryEvents) && Number.isFinite(s.incorrectEntryEvents) && Number.isFinite(s.historicalAccuracy)), score:s.score, scoringProfileId:s.scoringProfile?.id, scoringProfileName:s.scoringProfile?.name, editing:s.editing, targetWpm:s.trainingSnapshot?.targetWpm, feedbackMode:s.trainingSnapshot ? Object.values(s.trainingSnapshot.feedback).every((v)=>!v) ? 'blind' : 'guided' : undefined, hardCopy:s.hardCopy === true, legacyRecord:s.legacyRecord, legacyReason:s.legacyReason }));
+ const phase2 = exams.map((r): AnalyticsRecord => { const type: ActivityType = r.mode === 'exam' ? 'exam' : r.mode; const duration = Math.max(0, r.metrics.activeSeconds ?? 0); const cfg = r.configuration as { preset?: string; interruptionSeconds?: number; feedback?: Record<string,boolean> } | null; return { id:r.id, passageId:r.passageId, passageTitle:r.passageTitle, category:passageMeta.get(r.passageId)?.category ?? 'Unknown', difficulty:passageMeta.get(r.passageId)?.difficulty ?? 'Unknown', type, status:r.status, startedAt:r.startedAt, finishedAt:r.finishedAt, durationSeconds:duration, metrics:r.metrics, entryMetricsAvailable:Number.isFinite(r.metrics.entryEvents) && Number.isFinite(r.metrics.correctEntryEvents) && Number.isFinite(r.metrics.incorrectEntryEvents) && Number.isFinite(r.metrics.historicalAccuracy), score:r.score, scoringProfileId:r.scoringProfile?.id, scoringProfileName:r.scoringProfile?.name, editing:r.editing, interruptionSeconds:r.interruptionSeconds, feedbackMode:cfg?.preset, hardCopy:r.hardCopy === true, legacyRecord:r.legacyRecord, legacyReason:r.legacyReason }; });
  const byId=new Map<string,AnalyticsRecord>();
  for(const row of [...normal,...phase2]){const prior=byId.get(row.id);if(!prior||Date.parse(row.finishedAt)>Date.parse(prior.finishedAt))byId.set(row.id,row);}
  return [...byId.values()].sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
@@ -37,13 +37,27 @@ export function filterAnalyticsRecords(records: AnalyticsRecord[], filters: Anal
   if (filters.status && filters.status !== 'all' && filters.status !== 'unsupported' && r.status !== filters.status) return false;
   if (filters.minDuration !== undefined && r.durationSeconds < filters.minDuration * 60) return false;
   if (filters.maxDuration !== undefined && r.durationSeconds > filters.maxDuration * 60) return false;
+  if (filters.source === 'hard-copy' && r.hardCopy !== true) return false;
+  if (filters.source === 'on-screen' && r.hardCopy === true) return false;
   return true;
  });
 }
 
+export function isPerformanceEligible(record: AnalyticsRecord): boolean {
+ if (record.legacyRecord) return false;
+ if (record.status !== 'completed') return false;
+ if (record.scoringProfileId === 'no-penalty') return false;
+ if (!record.score) return false;
+ if (record.score.scoreAvailable === false) return false;
+ if (record.score.performanceEligible !== true) return false;
+ if (record.durationSeconds < 10) return false;
+ if (record.metrics.entered <= 0) return false;
+ return true;
+}
+
 export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const completed = records.filter((r) => r.status === 'completed');
- const scored = completed.filter((r) => r.scoringProfileId !== 'no-penalty' && r.score?.performanceEligible !== false);
+ const scored = completed.filter(isPerformanceEligible);
  const speedRows = scored.filter((r) => r.durationSeconds >= 10);
  const duration = completed.reduce((n,r) => n + r.durationSeconds, 0);
  const scoredDuration = speedRows.reduce((n,r) => n + r.durationSeconds, 0);
@@ -62,7 +76,7 @@ export function aggregateAnalytics(records: AnalyticsRecord[]) {
  const byDay = new Map<string, AnalyticsRecord[]>();
  for (const r of completed) { const d = new Date(r.finishedAt); const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; byDay.set(key,[...(byDay.get(key) ?? []),r]); }
  const trend = [...byDay.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([date, items]) => {
-  const scoredItems = items.filter((r) => r.scoringProfileId !== 'no-penalty' && r.score?.performanceEligible !== false);
+  const scoredItems = items.filter(isPerformanceEligible);
   const minutes = scoredItems.reduce((n,r) => n + r.durationSeconds, 0) / 60;
   const weighted = scoredItems.reduce((n,r) => n + r.metrics.grossWpm * r.durationSeconds, 0);
   const rows = items.filter((r) => r.entryMetricsAvailable);

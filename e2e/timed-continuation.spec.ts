@@ -62,7 +62,7 @@ test('short original, added long-form, and generated difficulty passages continu
     await page.waitForTimeout(1_100);
     expect(await page.locator('.live-stats strong').first().textContent()).not.toBe(before);
     await page.getByRole('button', { name: 'Finish session' }).click();
-    await expect(page.getByRole('heading', { name: /Practice score/ })).toBeVisible();
+    await expect(page.locator('.result-status-panel')).toBeVisible();
     await expect(page.getByText(/Submitted manually/)).toBeVisible();
     if (start === original) await expect(page.locator('.p5-inline-result')).toContainText('Backspace actions: 1');
     await page.reload();
@@ -103,11 +103,12 @@ test('reference following off keeps later text navigable beyond 1,200 characters
   const answer = run.text.slice(0, 1305);
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
   await input.fill(answer);
-  await expect(page.locator('.typing-panel-head')).toContainText(`of ${run.text.length}`);
+  await expect(page.locator('.typing-panel-head')).toContainText('Passage 1 of');
+  await expect(page.locator('.typing-panel-head')).toContainText('first 2,000 characters');
   await expect(page.getByRole('button', { name: 'Next reference text' })).toBeEnabled();
   const before = await input.inputValue();
   await page.getByRole('button', { name: 'Next reference text' }).click();
-  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2800');
+  await expect(page.locator('.typing-panel-head')).toContainText('characters 801–2,800');
   await expect(input).toHaveValue(before);
   expect(await page.locator('body').evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -119,7 +120,7 @@ test('reference following on advances its window beyond 1,200 characters while k
   const answer = run.text.slice(0, 1305);
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
   await input.fill(answer);
-  await expect(page.locator('.typing-panel-head')).toContainText('Showing 801–2800');
+  await expect(page.locator('.typing-panel-head')).toContainText('characters 801–2,800');
   await expect(input).toHaveValue(answer);
 });
 
@@ -149,17 +150,17 @@ test('every supported timed duration starts with a full, unique continuation ref
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Timed Tests' }).click();
   const start = passages.find((item) => item.id === 'p-01')!;
-  const run = buildContinuousPassage(start, passages);
   const durations = await page.getByLabel('Session length').locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-  expect(durations).toEqual(['0', '1', '5', '10', '15', '20', '30']);
-  for (const duration of durations.slice(1)) {
+  expect(durations).toEqual(['1', '5', '10', '15', '20', '30']);
+  for (const duration of durations) {
     await page.getByLabel('Practice passage').selectOption(start.id);
     await page.getByLabel('Session length').selectOption(duration);
     await page.getByRole('button', { name: /Begin timed practice/ }).click();
-    await expect(page.locator('.typing-panel-head')).toContainText(`of ${run.text.length}`);
+    await expect(page.locator('.typing-panel-head')).toContainText('Passage 1 of');
+    await expect(page.locator('.typing-panel-head')).toContainText('first 2,000 characters');
     await expect(page.locator('.current-passage')).toHaveAttribute('data-current-passage-id', start.id);
     await page.getByRole('button', { name: 'Finish session' }).click();
-    await expect(page.getByRole('heading', { name: /Practice score/ })).toBeVisible();
+    await expect(page.locator('.result-status-panel')).toBeVisible();
     await page.getByRole('button', { name: /Timed Tests/ }).click();
   }
 });
@@ -171,7 +172,7 @@ test('an empty untimed submission appears as Empty attempt in History', async ({
   await page.getByRole('button', { name: 'Typing Practice' }).click();
   await page.getByRole('button', { name: /Begin practice/ }).click();
   await page.getByRole('button', { name: 'Finish session' }).click();
-  await expect(page.getByRole('heading', { name: 'Unscored practice' })).toBeVisible();
+  await expect(page.locator('.result-status-panel')).toContainText('No-penalty practice · not scored');
   const historyMenu = page.getByRole('button', { name: 'Menu' });
   if (await historyMenu.isVisible()) await historyMenu.click();
   await page.getByRole('button', { name: 'Practice History' }).click();
@@ -193,7 +194,7 @@ test('ten-minute timed run keeps cumulative progress and saves exactly once on e
   expect(entryEvents).toContain(String(typed.length));
   await page.waitForTimeout(601_500);
   await expect(page.getByText('Timer expired')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Practice score · Standard' })).toBeVisible();
+  await expect(page.locator('.result-status-panel')).toContainText('Scored practice result');
   await page.reload();
   const menu = page.getByRole('button', { name: 'Menu' });
   if (await menu.isVisible()) await menu.click();
