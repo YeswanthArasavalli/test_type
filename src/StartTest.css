@@ -100,3 +100,31 @@
   padding: 8px 10px;
   border-radius: 0 6px 6px 0;
 }
+
+.start-empty-hardcopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  border-color: #c7d6ea;
+  background: #f3f7fd;
+  color: #33445e;
+}
+
+.start-empty-hardcopy strong {
+  font-weight: 600;
+}
+
+.start-empty-hardcopy .text-link,
+.start-empty-preview .text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f5fbf;
+  cursor: pointer;
+  font: 600 10px 'DM Sans', sans-serif;
+}
+
+.start-empty-preview p {
+  margin: 6px 0;
+}

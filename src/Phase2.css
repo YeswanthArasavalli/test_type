@@ -255,6 +255,39 @@
   line-height: 1.5;
 }
 
+.p2-hardcopy-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #c7d6ea;
+  border-radius: 8px;
+  background: #f3f7fd;
+  color: #33445e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.p2-hardcopy-empty strong {
+  font-weight: 600;
+}
+
+.p2-hardcopy-empty .text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f5fbf;
+  cursor: pointer;
+  font: 600 11px 'DM Sans', sans-serif;
+}
+
+.p2-hardcopy-empty .text-link:hover,
+.p2-hardcopy-empty .text-link:focus-visible {
+  text-decoration: underline;
+}
+
 .exam-custom-rules {
   margin-top: 4px;
 }

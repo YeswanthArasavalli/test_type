@@ -7,6 +7,15 @@ async function openSection(page: Page, name: string) {
   await page.locator('.sidebar nav').getByRole('button', { name }).first().click();
 }
 
+async function addHardCopyPassage(page: Page, title: string, text: string) {
+  await openSection(page, 'Custom Passages');
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByLabel('Passage text').fill(text);
+  await page.getByLabel('Hard copy availability').selectOption('Yes');
+  await page.getByRole('button', { name: 'Save passage' }).click();
+  await expect(page.locator('.p3-passage-list')).toContainText(title);
+}
+
 test('exam preset cards appear only on Exam Simulation and custom rules start collapsed', async ({ page }) => {
   await openSection(page, 'Typing Practice');
   await expect(page.getByRole('heading', { name: /Typing practice/i })).toBeVisible();
@@ -109,6 +118,7 @@ test('Exam Simulation preset cards keep buttons, selects, disclaimer, and metada
 });
 
 test('Typing Practice is untimed, keeps the passage visible in Hard Copy mode, and tags history', async ({ page }) => {
+  await addHardCopyPassage(page, 'Hard Copy Practice Sheet', 'A clear printed practice sheet helps candidates type steadily from a physical copy while the on-screen passage stays visible for reference.');
   await openSection(page, 'Typing Practice');
   await expect(page.getByLabel('Session length')).toHaveCount(0);
   await page.getByLabel('Typing mode').selectOption('hard-copy');
@@ -141,6 +151,7 @@ test('Typing Practice is untimed, keeps the passage visible in Hard Copy mode, a
 });
 
 test('Timed Tests keeps quick timed starts, custom duration, and timed timer', async ({ page }) => {
+  await addHardCopyPassage(page, 'Hard Copy Timed Sheet', 'A clear printed timed practice sheet helps candidates type steadily against a clock while the on-screen passage stays visible for reference.');
   await openSection(page, 'Timed Tests');
   await expect(page.getByRole('group', { name: 'Quick timed practice' })).toBeVisible();
   await expect(page.getByLabel('Session length')).toBeVisible();
@@ -228,6 +239,7 @@ test('Passage Library loads and filters all 1,000 passages across four length ti
 });
 
 test('Exam Simulation Hard Copy mode keeps the passage visible and is tagged in history', async ({ page }) => {
+  await addHardCopyPassage(page, 'Hard Copy Exam Sheet', 'A clear printed examination passage helps candidates practice typing from a physical sheet while the on-screen reference stays visible.');
   await openSection(page, 'Exam Simulation');
   await page.getByLabel('Exam typing mode').selectOption('hard-copy');
   await expect(page.locator('.p2-hardcopy-note')).toContainText('passage stays visible');

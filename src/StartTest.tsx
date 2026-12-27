@@ -12,14 +12,16 @@ const sourceFilters: PassageSourceFilter[] = ['All', 'On-Screen', 'Hard Copy'];
 
 export type StartOptions = { allowPause?: boolean; hardCopy?: boolean };
 
-export default function StartTest({ page, settings, customPassages = [], onStart, onLibrary }: {
+export default function StartTest({ page, settings, customPassages = [], onStart, onLibrary, onCustomPassages }: {
   page: 'Typing Practice' | 'Timed Tests';
   settings: Settings;
   customPassages?: Passage[];
   onStart: (passage: Passage, minutes: number, profile: ScoringProfile, pool: Passage[], options?: StartOptions) => void;
   onLibrary: () => void;
+  onCustomPassages: () => void;
 }) {
   const allPassages = useMemo(() => [...passages, ...customPassages], [customPassages]);
+  const hardCopyPool = useMemo(() => allPassages.filter(isHardCopy), [allPassages]);
   const allCategories = useMemo(() => [...new Set(allPassages.map((item) => item.category))], [allPassages]);
   const timed = page === 'Timed Tests';
   const preferred = filterPassages(settings.defaultCategory, settings.defaultDifficulty, 'All lengths', 'All', allPassages)[0] ?? allPassages[0]!;
@@ -33,11 +35,13 @@ export default function StartTest({ page, settings, customPassages = [], onStart
   const [profileId, setProfileId] = useState(timed ? 'standard' : 'no-penalty');
   const [custom, setCustom] = useState<ScoringProfile>({ ...standardProfile, id: 'custom', name: 'Custom' });
   const hardCopy = mode === 'hard-copy';
+  const hardCopyEmpty = source === 'Hard Copy' && hardCopyPool.length === 0;
   const choices = useMemo(() => filterPassages(category, difficulty, length, source, allPassages), [category, difficulty, length, source, allPassages]);
   const passage = choices.find((item) => item.id === passageId) ?? choices[0] ?? null;
   const filteredPool = passage ? [passage, ...choices.filter((item) => item.id !== passage.id)] : [];
   const filteredCharacters = filteredPool.reduce((total, item) => total + item.text.length, 0);
-  const pool = passage ? [passage, ...allPassages.filter((item) => item.id !== passage.id)] : [];
+  const continuationPool = hardCopy ? hardCopyPool : allPassages;
+  const pool = passage ? [passage, ...continuationPool.filter((item) => item.id !== passage.id)] : [];
   const activeProfile = profileId === 'standard' ? standardProfile : profileId === 'competitive' ? competitiveProfile : profileId === 'extreme' ? extremeProfile : profileId === 'custom' ? normalizeScoringProfile(custom) : noPenaltyProfile;
 
   const retainSelection = (next: Passage[]) => {
@@ -61,6 +65,15 @@ export default function StartTest({ page, settings, customPassages = [], onStart
   const changeSource = (value: PassageSourceFilter) => {
     const next = filterPassages(category, difficulty, length, value, allPassages);
     setSource(value);
+    if (value === 'Hard Copy') setMode('hard-copy');
+    else if (mode === 'hard-copy') setMode('on-screen');
+    retainSelection(next);
+  };
+  const changeMode = (value: 'on-screen' | 'hard-copy') => {
+    const nextSource: PassageSourceFilter = value === 'hard-copy' ? 'Hard Copy' : source === 'Hard Copy' ? 'All' : source;
+    const next = filterPassages(category, difficulty, length, nextSource, allPassages);
+    setMode(value);
+    setSource(nextSource);
     retainSelection(next);
   };
   const start = (selected: Passage, duration: number) => onStart(selected, timed ? duration : 0, activeProfile, pool, { allowPause: true, hardCopy });
@@ -78,11 +91,11 @@ export default function StartTest({ page, settings, customPassages = [], onStart
       <label>Difficulty<select aria-label="Difficulty filter" value={difficulty} onChange={(event) => changeDifficulty(event.target.value)}><option>All</option>{['Intermediate', 'Advanced', 'Expert'].map((item) => <option key={item}>{item}</option>)}</select></label>
       <label>Length<select aria-label="Length filter" value={length} onChange={(event) => changeLength(event.target.value)}>{tiers.map((item) => <option key={item}>{item}</option>)}</select></label>
       <label>Passage source<select aria-label="Hard copy filter" value={source} onChange={(event) => changeSource(event.target.value as PassageSourceFilter)}>{sourceFilters.map((item) => <option key={item} value={item}>{item === 'All' ? 'All passages' : item}</option>)}</select></label>
-      <label>Typing mode<select aria-label="Typing mode" value={mode} onChange={(event) => setMode(event.target.value as 'on-screen' | 'hard-copy')}><option value="on-screen">Normal (On-Screen)</option><option value="hard-copy">Hard Copy</option></select></label>
+      <label>Typing mode<select aria-label="Typing mode" value={mode} onChange={(event) => changeMode(event.target.value as 'on-screen' | 'hard-copy')}><option value="on-screen">Normal (On-Screen)</option><option value="hard-copy">Hard Copy</option></select></label>
       <div className="start-results-count" role="status">{choices.length.toLocaleString('en-US')} {choices.length === 1 ? 'passage' : 'passages'} available</div>
     </div>
     {hardCopy && <p className="continuous-note start-hardcopy-note">Hard Copy mode: type from your printed sheet. The passage stays visible on screen so you can glance at it if needed.</p>}
-    {choices.length > 0 ? <label>Practice passage<select aria-label="Practice passage" value={passage?.id ?? ''} onChange={(event) => setPassageId(event.target.value)}>{choices.map((item) => <option value={item.id} key={item.id}>{item.title} — {item.difficulty} · {item.category} · {item.text.length} chars · {item.id.slice(2)}{isHardCopy(item) ? ' · Hard Copy' : ''}</option>)}</select></label> : <p className="start-empty" role="status">No passages match these filters. Try another category or difficulty.</p>}
+    {choices.length > 0 ? <label>Practice passage<select aria-label="Practice passage" value={passage?.id ?? ''} onChange={(event) => setPassageId(event.target.value)}>{choices.map((item) => <option value={item.id} key={item.id}>{item.title} — {item.difficulty} · {item.category} · {item.text.length} chars · {item.id.slice(2)}{isHardCopy(item) ? ' · Hard Copy' : ''}</option>)}</select></label> : hardCopyEmpty ? <div className="start-empty start-empty-hardcopy" role="status"><strong>No hard-copy passages yet — mark a custom passage as Hard Copy to see it here.</strong><button type="button" className="text-link" onClick={onCustomPassages}>Go to Custom Passages →</button></div> : <p className="start-empty" role="status">No passages match these filters. Try another category or difficulty.</p>}
     {timed && <>
       <label>Session length<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>{durations.map((duration) => <option key={duration} value={duration}>{durationLabel(duration)}</option>)}</select></label>
       <div className="start-quick-row" role="group" aria-label="Quick timed practice"><span>Quick timed start</span>{[1, 5, 10].map((duration) => <button key={duration} type="button" className="quick-duration-btn" disabled={!passage} aria-label={`Quick timed practice: ${duration} min`} onClick={() => { if (passage) start(passage, duration); }}>{duration} min</button>)}</div>
@@ -98,5 +111,5 @@ export default function StartTest({ page, settings, customPassages = [], onStart
   </div><div className="start-preview">{passage ? <>
     <div className="preview-label">PASSAGE PREVIEW <span className="hardcopy-badge">{hardCopy ? 'HARD COPY MODE' : 'ON-SCREEN'}{passage && isHardCopy(passage) ? ' · HARD COPY PASSAGE' : ''}</span></div>
     <PassagePreview passage={passage} targetWpm={settings.targetWpm} showTitle />
-  </> : <div className="start-empty-preview">Choose matching filters to see a passage preview.</div>}</div></div></div>;
+  </> : hardCopyEmpty ? <div className="start-empty-preview" role="status"><strong>No hard-copy passages yet</strong><p>Mark a custom passage as Hard Copy to see it here.</p></div> : <div className="start-empty-preview">Choose matching filters to see a passage preview.</div>}</div></div></div>;
 }
