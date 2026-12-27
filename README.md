@@ -1,6 +1,8 @@
-# TYPE / AP — Typing Trainer
+# TestType — Typing Exam Simulator
 
-**100% local. Offline-ready. No login.** TYPE / AP — Typing Trainer is a free, open-source typing exam practice app and simulator for Indian government and court typing tests, including AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST. Everything runs in your browser: your practice history and settings stay on your device, with no account, no tracking, and no backend required for ordinary practice. After the first successful load it works offline as an installable progressive web app.
+**Practice under pressure. Improve with precision.**
+
+**100% local. Offline-ready. No login.** TestType is a free, open-source typing exam simulator for Indian government and court typing tests, including AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST. Everything runs in your browser: your practice history and settings stay on your device, with no account, no tracking, and no backend required for ordinary practice. After the first successful load it works offline as an installable progressive web app.
 
 > **Practice simulation — not an official exam portal.** Rules and cutoffs can vary by year and region; always check your current official notification. Not affiliated with any court or recruitment authority. Every built-in passage is original synthetic practice material, not an official examination question, judgment, or record. Practice metrics are not official scoring rules.
 

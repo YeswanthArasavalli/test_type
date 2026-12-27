@@ -1,4 +1,4 @@
-# Contributing to TYPE / AP — Typing Trainer
+# Contributing to TestType — Typing Exam Simulator
 
 Thanks for helping improve a free, local-first typing practice tool for candidates. Contributions of code, tests, documentation, and original practice passages are welcome.
 

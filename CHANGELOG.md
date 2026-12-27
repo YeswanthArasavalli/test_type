@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes to TYPE / AP — Typing Trainer are recorded here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+All notable changes to TestType — Typing Exam Simulator are recorded here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [1.0.0] — 2026-12-27
 
-First public open-source release of TYPE / AP — Typing Trainer, a local-first typing exam practice app and simulator for Indian government and court typing tests.
+**Practice under pressure. Improve with precision.**
+
+First public open-source release of TestType — Typing Exam Simulator, a local-first typing exam simulator for Indian government and court typing tests.
 
 ### Added
 

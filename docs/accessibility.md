@@ -1,7 +1,7 @@
 # Accessibility statement
 
 **Last reviewed:** 2026-12-25  
-**Applies to:** TYPE / AP — Typing Trainer version 1.0.0
+**Applies to:** TestType — Typing Exam Simulator version 1.0.0
 
 ## Our commitment
 

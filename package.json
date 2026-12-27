@@ -2,7 +2,7 @@
   "name": "typing-trainer",
   "private": true,
   "version": "1.0.0",
-  "description": "Local-first typing practice for court, legal, and administrative passage work.",
+  "description": "TestType — Typing Exam Simulator: a local-first typing exam simulator for speed, accuracy, and court-style examination preparation.",
   "license": "MIT",
   "type": "module",
   "engines": {
