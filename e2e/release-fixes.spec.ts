@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildContinuousPassage, keyboardFriendlyPracticeText, passages } from '../src/passages';
+import { openExamRules } from './helpers';
 
 async function openSection(page: import('@playwright/test').Page, name: string) {
   const menu = page.getByRole('button', { name: 'Menu' });
@@ -34,10 +35,11 @@ test('an insufficient timed attempt reports completion and warns that the raw sc
   await page.getByRole('button', { name: /Begin timed practice/ }).click();
   await page.getByRole('textbox', { name: 'Type the passage here' }).fill('X');
   await page.getByRole('button', { name: 'Finish session' }).click();
-  await expect(page.locator('.result-grid')).toContainText('COMPLETION');
-  await expect(page.locator('.result-grid')).toContainText('%');
-  await expect(page.locator('.p5-inline-result')).toContainText('Insufficient attempt for a performance result');
-  await expect(page.locator('.p5-inline-result')).toContainText('Not counted');
+  await expect(page.locator('.result-status-panel')).toContainText('Not counted');
+  await expect(page.locator('.result-status-panel')).toContainText('Insufficient attempt for a performance result');
+  await page.locator('details.forensics-disclosure summary').click();
+  await expect(page.locator('.detailed-result-grid')).toContainText('COMPLETION');
+  await expect(page.locator('.detailed-result-grid')).toContainText('%');
 });
 
 test('a timed practice attempt is scored against the starting passage instead of the full continuous library', async ({ page }) => {
@@ -50,10 +52,12 @@ test('a timed practice attempt is scored against the starting passage instead of
   const typed = keyboardFriendlyPracticeText(firstPassage.text).slice(0, 60);
   await page.getByRole('textbox', { name: 'Type the passage here' }).fill(typed);
   await page.getByRole('button', { name: 'Finish session' }).click();
-  const completion = page.locator('.result-grid > div').filter({ hasText: 'COMPLETION' }).locator('strong');
+  await expect(page.locator('.result-status-panel')).toContainText('Scored practice result');
+  await expect(page.locator('.result-status-panel')).toContainText('/ 100');
+  await expect(page.locator('.result-status-panel')).not.toContainText('Insufficient attempt');
+  await page.locator('details.forensics-disclosure summary').click();
+  const completion = page.locator('.detailed-result-grid > div').filter({ hasText: 'COMPLETION' }).locator('strong');
   await expect(completion).toHaveText('29.0%');
-  await expect(page.locator('.p5-inline-result')).not.toContainText('Insufficient attempt');
-  await expect(page.locator('.p5-inline-result')).toContainText('/ 100');
 });
 
 test('passage preview has formal metadata and a working scrollable region on desktop and mobile', async ({ page }) => {
@@ -122,7 +126,7 @@ test('mistake report uses plain language instead of raw taxonomy and shows corre
 test('passage library searches, paginates, and keeps card DOM small', async ({ page }) => {
   await page.goto('/'); await openSection(page, 'Passage Library');
   await expect(page.locator('.passage-card')).toHaveCount(24);
-  await expect(page.locator('.library-pagination')).toContainText('Showing 1–24 of 350');
+  await expect(page.locator('.library-pagination')).toContainText('Showing 1–24 of 1,000');
   const firstTitle = await page.locator('.passage-card h3').first().innerText();
   const excerpt = await page.locator('.passage-card p').first().innerText();
   expect(excerpt.length).toBeLessThan(260);
@@ -136,18 +140,18 @@ test('passage library searches, paginates, and keeps card DOM small', async ({ p
   await expect(page.locator('.empty-state')).toContainText('No passages match');
   await page.getByLabel('Search passages').fill('');
   await page.getByRole('button', { name: /Next/ }).click();
-  await expect(page.locator('.library-pagination')).toContainText('Showing 25–48 of 350');
+  await expect(page.locator('.library-pagination')).toContainText('Showing 25–48 of 1,000');
   await page.getByRole('button', { name: /Previous/ }).click();
-  await expect(page.locator('.library-pagination')).toContainText('Showing 1–24 of 350');
+  await expect(page.locator('.library-pagination')).toContainText('Showing 1–24 of 1,000');
 });
 
 test('custom passages reports the full matching total instead of silently stopping at 30', async ({ page }) => {
   await page.goto('/'); await openSection(page, 'Custom Passages');
-  await expect(page.locator('.p3-passage-list').locator('xpath=preceding-sibling::p[@role="status"][1]')).toContainText('Showing 30 of 350');
+  await expect(page.locator('.p3-passage-list').locator('xpath=preceding-sibling::p[@role="status"][1]')).toContainText('Showing 30 of 1,000');
   await expect(page.locator('.p3-passage-list article')).toHaveCount(30);
   await page.getByRole('button', { name: /Show 30 more/ }).click();
   await expect(page.locator('.p3-passage-list article')).toHaveCount(60);
-  await expect(page.locator('.p3-passage-list').locator('xpath=preceding-sibling::p[@role="status"][1]')).toContainText('Showing 60 of 350');
+  await expect(page.locator('.p3-passage-list').locator('xpath=preceding-sibling::p[@role="status"][1]')).toContainText('Showing 60 of 1,000');
 });
 
 test('normal practice history details show the captured answer, reference and mistakes in a keyboard-safe dialog', async ({ page }) => {
@@ -179,6 +183,7 @@ test('normal practice history details show the captured answer, reference and mi
 
 test('exam empty attempts avoid raw separators, Back returns to exam setup, and history shows a readable configuration summary', async ({ page }) => {
   await page.goto('/'); await openSection(page, 'Exam Simulation');
+  await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check();
   await page.getByRole('button', { name: 'Start examination' }).click();
@@ -206,6 +211,11 @@ test('exam empty attempts avoid raw separators, Back returns to exam setup, and 
 
 test('exam setup defaults to a fitting passage and offers searchable selection, collapsible sections, and sticky Start', async ({ page }) => {
   await page.goto('/'); await openSection(page, 'Exam Simulation');
+  const customRules = page.locator('details.exam-custom-rules');
+  await expect(customRules).not.toHaveAttribute('open', '');
+  await expect(page.getByLabel('Duration')).toBeHidden();
+  await customRules.locator('summary').first().click();
+  await expect(customRules).toHaveAttribute('open', '');
   await expect(page.locator('.p2-warning')).toHaveCount(0);
   const selectedOption = await page.locator('.p2-select select').evaluate((select) => (select as HTMLSelectElement).selectedOptions[0]?.textContent ?? '');
   expect(selectedOption).not.toContain('undersized');
@@ -219,12 +229,12 @@ test('exam setup defaults to a fitting passage and offers searchable selection, 
   expect(await page.locator('.p2-select select').evaluate((select) => (select as HTMLSelectElement).selectedOptions[0]?.textContent ?? '')).toContain('Clear Communication');
   await search.fill('');
   expect(await page.locator('.p2-select select option').count()).toBe(totalOptions);
-  const presetSection = page.locator('details.p2-collapsible').filter({ hasText: 'Practice preset' }).first();
+  const presetSection = page.locator('details.p2-collapsible').filter({ has: page.locator(':scope > summary h2', { hasText: 'Practice preset' }) });
   await expect(presetSection).toHaveAttribute('open', '');
-  await presetSection.locator('summary').click();
+  await presetSection.locator(':scope > summary').click();
   await expect(presetSection).not.toHaveAttribute('open', '');
   await expect(page.getByLabel('Preset')).toBeHidden();
-  await presetSection.locator('summary').click();
+  await presetSection.locator(':scope > summary').click();
   await expect(page.getByLabel('Preset')).toBeVisible();
   const startBar = page.locator('.p2-sticky-start');
   await expect(startBar).toBeVisible();
@@ -247,7 +257,8 @@ test('timed practice shows a clear Enter-twice rule, larger reference window, ke
   expect(markerSize).toBeGreaterThanOrEqual(11);
   const displayHeight = await page.locator('.passage-display').evaluate((el) => parseFloat(getComputedStyle(el).maxHeight));
   expect(displayHeight).toBeGreaterThan(340);
-  await expect(page.locator('.typing-panel-head')).toContainText('Showing 1–2000');
+  await expect(page.locator('.typing-panel-head')).toContainText('Passage 1 of');
+  await expect(page.locator('.typing-panel-head')).toContainText('first 2,000 characters');
   await input.fill(run.text.slice(0, first.end));
   await expect(page.locator('.current-passage')).toHaveAttribute('data-current-passage-id', first.id);
   await input.fill(run.text.slice(0, next.start));

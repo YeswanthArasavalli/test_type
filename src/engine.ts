@@ -67,8 +67,8 @@ export function compareAnswer(target: string, answer: string, optimal=false) {
   return { typed, expected, correct, incorrect, position, complete: typed.length === expected.length && correct === expected.length };
 }
 
-function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[], optimal=false) {
-  const { window, operations } = optimal ? alignAttempt(target, answer) : alignAttemptFast(target, answer);
+function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[]) {
+  const { window, operations } = alignAttemptFast(target, answer);
   const mapping: Array<{ expected: string; incorrect: boolean; invalid: boolean; provisional:boolean; expectedIndex?:number }> = Array.from({ length: [...answer].length }, () => ({ expected: '', incorrect: true, invalid: false, provisional:false }));
   for (const op of operations) {
     if (op.kind === 'same') mapping[op.typedIndex] = { expected: window[op.expectedIndex] ?? '', expectedIndex:op.expectedIndex, incorrect: false, invalid: false, provisional:false };
@@ -93,7 +93,7 @@ function classifyCurrent(target: string, answer: string, ids: number[], events: 
 
 export function reconcileTypingLedger(target:string, answer:string, ledger:TypingLedger):TypingLedger {
   const events=(ledger.events??[]).map((event)=>({...event})); const ids=[...(ledger.currentEventIds??[])];
-  const marks=classifyCurrent(target,answer,ids,events,true); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
+  const marks=classifyCurrent(target,answer,ids,events); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
   for(const item of errors){const key=`${item.expected}\u0000${item.entered}`;const row=grouped.get(key)??{expected:item.expected,entered:item.entered,category:entryCategory(item.expected),incorrectEvents:0,correctedEvents:0,remaining:0};row.incorrectEvents++;if(item.active)row.remaining++;else row.correctedEvents++;grouped.set(key,row);}
   return {...ledger,events,unresolvedErrors:marks,entryEvents:events.length,incorrectEntryEvents:errors.length,correctEntryEvents:events.length-errors.length,errorObservations:[...grouped.values()]};
 }

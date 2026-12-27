@@ -7,9 +7,9 @@ const phase5 = passages.filter((p) => Number(p.id.slice(2)) >= 81);
 const bins = [[81, 130, 250, 399], [131, 210, 400, 599], [211, 290, 600, 899], [291, 330, 900, 1299], [331, 350, 1300, 2000]] as const;
 
 describe('long-form passage inventory', () => {
- it('preserves Phase 1 passages and supplies 350 total passages with the approved Phase 5 length distribution', () => {
+ it('preserves Phase 1 passages and the approved Phase 5 length distribution within the 1,000-passage library', () => {
   expect(phase1Passages).toHaveLength(50);
-  expect(passages).toHaveLength(350);
+  expect(passages).toHaveLength(1000);
   expect(added).toHaveLength(300);
   expect(phase5).toHaveLength(270);
   const inventory = inventoryPassages(phase5);

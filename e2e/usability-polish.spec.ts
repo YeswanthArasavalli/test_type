@@ -13,11 +13,11 @@ test('practice and timed setup filters retain valid selections and support mobil
       const passage = page.getByLabel('Practice passage');
       await expect(category).toHaveValue('All');
       await expect(difficulty).toHaveValue('All');
-      await expect(page.getByRole('status')).toContainText('350 passages available');
+      await expect(page.getByRole('status')).toContainText('1,000 passages available');
 
       await category.selectOption('General English');
       await difficulty.selectOption('Advanced');
-      await expect(page.getByRole('status')).not.toContainText('350 passages available');
+      await expect(page.getByRole('status')).not.toContainText('1,000 passages available');
       const filteredCount = ((await page.getByRole('status').textContent()) ?? '').match(/(\d+) passages? available/)?.[1];
       expect(filteredCount).toBeTruthy();
       const selectedId = await passage.inputValue();

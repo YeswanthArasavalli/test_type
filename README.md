@@ -1,8 +1,83 @@
 # TYPE / AP — Typing Trainer
 
-A local-first typing practice application for sustained English, legal, court, and administrative passage work. It is an independent, open-source practice tool for candidates preparing for typing tests. Version 1.1.0 is an installable progressive web app with self-hosted fonts, saved examination profiles, local backup reminders, offline practice after the first successful load, automated accessibility checks, and documented verification.
+**100% local. Offline-ready. No login.** TYPE / AP — Typing Trainer is a free, open-source typing exam practice app and simulator for Indian government and court typing tests, including AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST. Everything runs in your browser: your practice history and settings stay on your device, with no account, no tracking, and no backend required for ordinary practice. After the first successful load it works offline as an installable progressive web app.
 
-> **Not affiliated with any court or recruitment authority.** Every built-in passage is original synthetic practice material, not an official examination question, judgment, or record. Practice metrics and scoring profiles are not official AP High Court scoring rules. Always check the current official instructions for your examination.
+> **Practice simulation — not an official exam portal.** Rules and cutoffs can vary by year and region; always check your current official notification. Not affiliated with any court or recruitment authority. Every built-in passage is original synthetic practice material, not an official examination question, judgment, or record. Practice metrics are not official scoring rules.
+
+## Highlights
+
+- **Truly local and private:** practice records live in your browser's IndexedDB and preferences in LocalStorage. No login, no server, no analytics, and no third-party requests.
+- **One-click exam presets:** AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST start with their rules pre-applied and report PASS or FAIL with reasons.
+- **Quick timed practice:** start a 1, 5, or 10-minute timed session directly from the practice setup screen.
+- **Clear results:** five core outcomes (Net WPM, Accuracy, Errors, Backspaces, Time), a plain-English Mistake Review, and expandable Detailed Forensics.
+- **Safe local data:** visible Backup & restore controls, downloadable JSON backups, reminders when a backup is due, and a merge-by-ID restore that never wipes existing records.
+- **Three focused screens:** **Typing Practice** (untimed skill-building), **Timed Tests** (speed and stamina benchmarking), and **Exam Simulation** (exam-hall conditions with one-click presets), so each page has one clear job.
+- **Hard-copy mode:** practise from a printed sheet in any mode. The passage stays visible on screen for checking, and completed sessions are tagged On-Screen or Hard Copy in history and analytics.
+- **1,000-passage library in four tiers:** 44 Very Short, 600 Short, 306 Medium, and 50 genuine Long passages (450+ words) across legal drafting, news and editorials, government circulars, formal business correspondence, and general formal English.
+- **Offline PWA:** installable on desktop, with self-hosted fonts, a service worker, and the complete 1,000-passage synthetic library bundled locally.
+
+## Three screens with one job each
+
+- **Typing Practice — untimed skill-building:** relaxed single-passage practice with an elapsed timer, live feedback and highlighting on by default, Pause / Restart, auto-scroll, and a Mistake Review at the end. It deliberately has no exam preset cards, duration dropdown, or timed start buttons.
+- **Timed Tests — speed and stamina:** choose a 1, 5, or 10-minute quick start or a custom duration, pick a scoring profile, and type with auto-scroll and live feedback. The run automatically continues through unused passages until the timer expires; it has no exam preset cards.
+- **Exam Simulation — exam-hall conditions:** starts with the four one-click exam preset cards, followed by a collapsed **Custom exam rules builder and saved local profiles** section for state, district, or departmental patterns. Blind feedback, manual scroll, and no mid-test pause or restart remain the defaults. Passage selection and the Start button stay outside the collapsible section so a custom exam can still be configured directly.
+
+## One-click exam presets
+
+The **Exam Simulation** screen opens with four one-click simulation cards that pre-apply each exam's timer, feedback, and keyboard rules. Every preset starts with blind feedback by default and shows a PASS or FAIL result with the exact criteria that passed or failed. Only the remaining time and the controls that matter are shown during a session. Choose **Normal (On-Screen)** or **Hard Copy** above the cards, or filter the passage list by Hard Copy passages.
+
+> **Practice simulation — not an official exam portal.** Rules and cutoffs can vary by year and region; check your official notification.
+
+- **AP High Court (Typist / Copyist):** 10 minutes of continuous text with no paragraph breaks and a 450-word cap; 5 characters = 1 word; an accidental space inside a word counts as a separate word; Net WPM with error deduction, target 35–45 Net WPM (PASS at 35+); Backspace, Ctrl, and Arrow keys are disabled and Delete and Paste are blocked. An optional 1–2 minute keyboard-check warm-up is strictly disposable: it is never saved to session history and never counts toward analytics or streaks.
+- **SSC CGL (DEST):** 15 minutes to type 2,000 key depressions (~27 WPM); split-screen passage above the typing area, manual scroll, and no live error highlighting; Backspace and arrows are allowed while Copy and Paste are blocked; full mistakes count 1.0 and half mistakes 0.5. A simple Category/Cutoff selector applies the UR (5%) or Reserved (7%) error cutoff.
+- **SSC CHSL (LDC / JSA):** 10 minutes to type 1,750 key depressions (35 WPM); the same split-screen, manual-scroll, blind-feedback, and keyboard rules as SSC CGL; full mistakes count 1.0 and half mistakes 0.5. The Category/Cutoff selector applies the UR (7%) or Reserved (10%) error cutoff.
+- **RRB NTPC (CBTST):** 10 minutes; split-screen with zero word or error highlighting and manual scroll; Backspace, Delete, Arrow keys, Copy, and Paste are disabled; typed from the start with a minimum of 300 words / 1,500 keystrokes (auto-disqualified below that) and 30 Net WPM required to qualify. If you finish the passage early, retype from the start. Scoring uses Total Mistakes = Full + Half ÷ 2, Error Relaxed = 0.05 × Total Words Typed, Final Mistakes = max(0, Total Mistakes − Error Relaxed), and Net WPM = max(0, (Total Words Typed − (Final Mistakes × 10)) ÷ 10).
+
+Browser restrictions cannot enforce operating-system policy or prevent deliberate external input. Use these presets as realistic practice, not as an official exam portal.
+
+## Quick timed practice
+
+On the **Timed Tests** screen, **Quick timed practice** offers 1-minute, 5-minute, and 10-minute starts in one click alongside a custom session length and scoring profile selector. Timed runs start with the selected passage, continue through unused passages in the selected category and difficulty, and then continue through the rest of the 1,000-passage library without repeating text.
+
+## Hard-copy passages
+
+Real exams often ask candidates to type from a printed sheet. When you create a custom passage you can answer **“Do you have a hard copy of this passage?”** (Yes or No). Every mode — Typing Practice, Timed Tests, Exam Simulation, and Custom Passages — lets you choose **Normal (On-Screen)** or **Hard Copy**. In Hard Copy mode the passage is **not hidden**: it stays visible on screen so you can glance and verify while typing from your printed sheet. The Passage Library and every passage picker mark hard-copy passages with a **Hard Copy** badge and provide a dedicated **Hard Copy filter** (All / On-Screen / Hard Copy). Completed sessions are tagged **On-Screen** or **Hard Copy** in Practice History, saved details, and Analytics, and the tag is preserved in JSON backup and restore. Built-in passages default to On-Screen until you create or edit a custom passage marked as Hard Copy.
+
+## 1,000-passage library
+
+The library contains exactly 1,000 original synthetic practice passages in four length tiers:
+
+| Tier | Count | Typical length |
+| --- | ---: | --- |
+| Very Short | 44 | The original short drills (under 50 words) |
+| Short | 600 | 50–90 words across five curated categories |
+| Medium | 306 | The original longer passages (roughly 100–1,500 words) |
+| Long | 50 | 450–620 words, suitable for 10–15 minute simulations |
+
+The 650 added passages are balanced across five categories, with 130 passages in each: **Legal & Court Drafting**, **News Articles & Editorials**, **Government Circulars & Official Notices**, **Formal Business & Office Correspondence**, and **General Formal English**. They are written as realistic exam-grade material — case summaries, court orders, editorials, office memoranda, tenders, audit summaries, banking reports, essays, and civic passages — rather than repetitive templates. The original 350 passages were kept and reclassified: the 44 former Short passages became Very Short and the 306 former Long passages became Medium. A validation test checks the total count, tier word ranges, category balance, unique IDs, titles, and texts, and absence of repeated opening templates.
+
+## Results built for real candidates
+
+Every result leads with the five core outcomes — **Net WPM**, **Accuracy**, **Errors**, **Backspaces**, and **Time** — plus a clear result status:
+
+- Exam presets show **PASS** or **FAIL** with the exact failed criteria and the practice-simulation disclaimer.
+- Practice shows whether the attempt is a scored practice result, no-penalty practice, or **Not counted** because it was too short to be a meaningful performance result.
+
+Directly below, **Mistake Review** explains mistakes in plain English (omission, substitution, addition, spacing, capitalization, and punctuation) instead of raw taxonomy codes. Deeper evidence is hidden behind **Show Detailed Forensics** (closed by default): completion, gross WPM, historical entry accuracy, entry events, corrected and uncorrected mistakes, active duration, score formula and penalty breakdown, configuration snapshot, reference versus answer, weakness evidence, detailed mistake analysis, and word differences. **Practice again** and **Choose another passage** stay easy to reach.
+
+Practice history also distinguishes scores produced by earlier versions: records without current scoring provenance are marked **Legacy record**, excluded from personal bests and averages, and can be recalculated with **Recalculate using current rules** when their raw inputs are sufficient (otherwise they show **Legacy record (cannot recompute)**). Legacy records are never deleted or silently rewritten.
+
+## Your data stays on your device
+
+Practice sessions, examination records, custom and approved AI-generated passages, and training-plan completions are stored in IndexedDB database `ap-typing-trainer`, schema version 4. Opening the database from the prior version 2 adds the custom passage and plan completion stores while retaining existing session and examination records; opening version 3 raises the schema version without rewriting records. Older sessions without entry-event evidence remain readable, their historical entry accuracy is marked unavailable, and no event history is reconstructed. New sessions store the passage text snapshot so later passage edits or deletion do not change the historical reference. Preferences use `ap-typing-settings-v1` in LocalStorage. Named examination rule profiles use `ap-typing-exam-profiles-v1`, and the local backup reminder uses `ap-typing-backup-status-v1`.
+
+**Backup & restore** is visible near the top of Settings, with an entry card on the dashboard. Use **Download backup** to export a versioned JSON backup (backup schema version 3, minimum compatible app version v1.1). Backups include practice history, examination records, saved examination profiles, custom and approved generated passages, training-plan completions, preferences, and backup-status metadata. Restore uses a real **Choose backup file** picker, validates the whole file, and previews record counts before the confirmed, non-destructive merge. Older schema version 2 and schema version 1 backups remain importable. Matching stable IDs are skipped and existing values are kept. API credentials and the temporary AI access key are never backed up. CSV history and performance summary exports are also available.
+
+Because backup-status metadata is included in the backup, restoring after clearing browser data does not reset the reminder to "never backed up" or re-trigger it immediately. The dashboard reminds candidates after 10 new saved sessions since the last backup or when the last backup is at least seven days old. **Remind me later** snoozes the reminder for 5 sessions or 7 days, and **Dismiss** hides it until a later backup. Deleting all local data requires confirmation and offers a backup prompt first.
+
+Settings also shows whether the browser reports persistent storage and lets you request it. Persistent storage reduces the chance of browser eviction under disk pressure, but it is not a backup: export backups regularly. Clearing browser site data removes the local copy; backups are needed to transfer to another device, and offline use does not synchronize devices.
+
+The shell and static assets are cached after a successful online load. IndexedDB continues to hold passages and results offline.
 
 ## Run locally
 
@@ -13,7 +88,7 @@ npm install
 npm run dev
 ```
 
-The app runs in the browser and stores practice records in IndexedDB and preferences in LocalStorage. No account, backend, or AI service is required for ordinary practice. Optional passage generation uses a Vercel compatible serverless route when configured; provider credentials remain server side and AI requests require the configured private access key.
+The app runs in the browser and stores practice records in IndexedDB and preferences in LocalStorage. No account, backend, or AI service is required for ordinary practice.
 
 ## Verification commands
 
@@ -28,9 +103,7 @@ npm run test:e2e
 npm run verify:live
 ```
 
-`npm run verify:live` checks the deployed app at `https://typing-trainer-blush.vercel.app` (override with `LIVE_URL`) for security headers, manifest and icons, service worker, the AI endpoint response, self-hosted fonts, zero cross-origin requests or console errors, a saved practice session that survives reload, and desktop/mobile overflow. It uses Playwright Chromium, so install Chromium first.
-
-`npm test` runs the Vitest unit suite. `npm run test:coverage` adds a V8 coverage report in `coverage/` (git-ignored) and enforces baseline thresholds; pure logic modules are unit tested while React screens are covered by Playwright. `npm run test:e2e:fast` runs the Chromium practice, local-feature, release-fix, accessibility, and quality specs. `npm run test:e2e` runs the full Playwright suite; it is intentionally thorough and includes real-time 5-minute and 10-minute session tests, so a full run takes roughly 20–25 minutes. Screenshots produced by the E2E suite are written to the git-ignored `test-results/qa-evidence` directory, so test runs do not modify tracked `qa/` evidence.
+`npm test` runs the Vitest unit suite, including the `mode × duration × profile` scoring matrix and exam preset checks. `npm run test:coverage` adds a V8 coverage report in `coverage/` (git-ignored) and enforces baseline thresholds; pure logic modules are unit tested while React screens are covered by Playwright. `npm run test:e2e:fast` runs the Chromium practice, local-feature, release-fix, accessibility, and quality specs. `npm run test:e2e` runs the full Playwright suite; it is intentionally thorough and includes real-time 5-minute and 10-minute session tests, so a full run takes roughly 20–25 minutes. The suite includes release guardrails at `1366×768` covering first-screen visibility, progressive-disclosure results, legacy-record exclusion, backup metadata round-trips, and the disposable AP High Court warm-up. Screenshots produced by the E2E suite are written to the git-ignored `test-results/qa-evidence` directory, so test runs do not modify tracked `qa/` evidence.
 
 Install browsers once with `npx playwright install chromium`. For the optional Firefox production-preview smoke suite (`npm run test:e2e:firefox`), also install Firefox with `npx playwright install firefox`.
 
@@ -43,9 +116,12 @@ $env:E2E_PREVIEW = '1'; npx playwright test e2e/security.spec.ts e2e/quality.spe
 
 In Git Bash use `E2E_PREVIEW=1 npx playwright test e2e/security.spec.ts e2e/quality.spec.ts`. The preview server applies the same headers as `vercel.json`, and `e2e/security.spec.ts` fails on console or CSP errors.
 
+`npm run verify:live` checks the deployed app at `https://typing-trainer-blush.vercel.app` (override with `LIVE_URL`) for security headers, manifest and icons, service worker, the AI endpoint response, self-hosted fonts, zero cross-origin requests or console errors, a saved practice session that survives reload, and desktop/mobile overflow. It uses Playwright Chromium, so install Chromium first.
+
 ## Metric definitions
 
 - **Character entry event:** a character added or substituted in the answer. Deletions are not entry events. Correct and incorrect event counts compare each newly entered character with the expected character at its edit position.
+- **Backspaces:** deletion key presses recorded during the attempt. Backspaces are shown as a core outcome and included in optional scoring profiles.
 - **Current answer length (`entered`):** number of characters currently present, including extras. **Final answer correctness:** current characters are aligned case-sensitively against the passage, so characters shifted by a deletion still match their aligned passage characters; substitutions and extras are incorrect.
 - **Final answer accuracy:** matching aligned characters ÷ (current answer length + passage characters omitted inside the attempted range). The UI shows `—` when no characters are present; numeric storage uses 0 in that case.
 - **Historical typing accuracy:** correct entry events ÷ all entry events. The live and result screens show `—` when no event occurred.
@@ -54,37 +130,30 @@ In Git Bash use `E2E_PREVIEW=1 npx playwright test e2e/security.spec.ts e2e/qual
 - **Corrected mistakes:** wrong entry events whose error marks were removed from the answer by later edits. **Uncorrected mistakes:** wrong entry-event marks still present in the answer. This ledger is separate from final-answer positional errors; insertion or deletion can shift correct characters and change final accuracy without creating extra typing-error events.
 - **Answer errors now:** current characters that do not match the aligned passage, including substitutions and extras, plus passage characters omitted inside the attempted range. **Error percentage:** answer errors now ÷ (current answer length + passage characters omitted inside the attempted range); with no input it is 0%.
 - **Words typed:** floor(current answer length ÷ 5). **Completion:** characters reached ÷ reference length, capped at 100%; untyped characters are not counted as completed. Timed continuous practice and endurance measure completion against the starting passage length, before the run continues into the rest of the library. Single-passage practice, accuracy attempts, drills, and examination simulation measure completion against the passage itself.
-- **Active typing duration:** wall-clock elapsed time after the first input, excluding paused intervals. Timed practice expires using elapsed-time calculations. A timed run starts with the selected passage, then continues through unused passages matching the selected category and difficulty, then through the remaining unused passages in the 350-passage library. Passage text is never repeated, and the run stops at the timer limit or when all unique material is exhausted. Untimed practice ends when its single selected passage is completed.
+- **Active typing duration:** wall-clock elapsed time after the first input, excluding paused intervals. Timed practice expires using elapsed-time calculations. A timed run starts with the selected passage, then continues through unused passages matching the selected category and difficulty, then through the remaining unused passages in the 1,000-passage library. Passage text is never repeated, and the run stops at the timer limit or when all unique material is exhausted. Untimed practice ends when its single selected passage is completed.
 
-These are practice metrics and are not claimed to be official AP High Court scoring rules.
+These are practice metrics and are not claimed to be official AP High Court or other examination scoring rules.
 
 ## Practice scoring
 
 Practice is unscored by default ("No penalties"): errors are shown for learning, but no performance score is earned. Optional practice-only scoring profiles (**Standard**, **Competitive**, **Extreme**, and **Custom**) let candidates explore entry-event, character-error, and word-error penalty models with a full deduction breakdown and mistake tables. Unscored sessions are excluded from scored averages in analytics. The exam simulation and endurance modes expose the same scoring evidence with full parity.
 
-A scored attempt is counted as a performance result only when it reaches at least max(10, 10% of the reference) characters. The reference is the passage length for single-passage attempts. Timed continuous practice and endurance use the text a 60 WPM pace would cover in the active time, capped at the continuous reference length, so a genuine timed attempt is not judged against the whole concatenated library. Shorter attempts still show a raw score but are flagged as insufficient and excluded from performance averages.
+A scored attempt is counted as a performance result only when it reaches at least max(10, 10% of the reference) characters. The reference is the passage length for single-passage attempts. Timed continuous practice and endurance use the text a 60 WPM pace would cover in the active time, capped at the continuous reference length, so a genuine timed attempt is not judged against the whole concatenated library. Shorter attempts still show a raw score but are flagged as insufficient ("Not counted") and excluded from performance averages.
 
-## Local data and privacy
-
-Practice sessions, examination records, custom and approved AI generated passages, and training plan completions are stored in IndexedDB database `ap-typing-trainer`, schema version 4. Opening the database from the prior version 2 adds the custom passage and plan completion stores while retaining existing session and examination records; opening version 3 raises the schema version without rewriting records. Older sessions without entry-event evidence remain readable and their historical entry accuracy is marked unavailable; no event history is reconstructed. New sessions store the passage text snapshot so later passage edits or deletion do not change the historical reference. Preferences use `ap-typing-settings-v1` in LocalStorage. Named examination rule profiles use `ap-typing-exam-profiles-v1`, and the local backup reminder uses `ap-typing-backup-status-v1`; both are local-only and are cleared by **Delete all local data**.
-
-Use **Settings → Download backup** to export a versioned JSON backup (backup schema version 3, minimum compatible app version v1.1). Backups include practice history, examination records, saved examination profiles, custom and approved generated passages, training-plan completions, and preferences. Restore validates the whole file and previews record counts before the confirmed, non-destructive merge; older schema version 2 (Phase 5I) and schema version 1 (Phase 5H) backups remain importable. Matching stable IDs are skipped; existing values are retained. API credentials and the temporary AI access key are not backed up. CSV history and performance summary exports are available from the app. The dashboard reminds candidates when saved sessions have never been backed up, when the last backup is at least seven days old, or when five or more new sessions were saved since the last backup. Clearing browser site data removes the local copy; backups are needed for transfer to another device. Offline support does not synchronize devices.
-
-Settings shows whether the browser reports persistent storage and lets you request it. Persistent storage reduces the chance of browser eviction under disk pressure, but it is not a backup: export backups regularly. **Delete all local data** opens an in-page confirmation dialog with a cancel path and explains what will be removed before deletion.
-
-The shell and static assets are cached after a successful online load. IndexedDB continues to hold passages and results offline. AI generation requires connectivity. Service worker updates wait until the user chooses the update action while no typing or Phase 2 session is active. The AI route uses server-only `AI_PROVIDER_ID`, `AI_BASE_URL`, `AI_MODEL`, and `AI_API_KEY`, plus a private `AI_ACCESS_KEY` (32 or more characters); see `.env.example`. Configure these only in the deployment environment. The route's in-memory per-IP rate limit is best effort and is not global quota enforcement across serverless instances. The AI feature stays disabled unless configured; ordinary practice works without it. Automated tests mock the route, so deployers who enable AI generation should verify their own provider configuration separately.
+Scores now carry explicit provenance (schema, app, and scoring-rule versions). Records created without that provenance are treated as legacy: they stay visible in history but are excluded from personal bests, averages, and score-profile statistics unless you explicitly recalculate them with current rules.
 
 ## Supported practice
 
-- Normal and timed typing practice with continuous, unique passage continuation across the full 350-passage library, correction and event-ledger metrics, and optional practice-only scoring profiles.
+- Untimed typing practice (**Typing Practice**) and timed tests with continuous, unique passage continuation across the full 1,000-passage library (**Timed Tests**), correction and event-ledger metrics, and optional practice-only scoring profiles.
+- Quick 1/5/10-minute timed starts and one-click exam presets for AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST, with blind feedback by default, PASS/FAIL results, and an optional disposable warm-up for AP High Court.
 - Passage-boundary tracking with a windowed reference view and manual or automatic reference following for very long timed runs.
-- Generic examination simulation with configurable duration, passage display, pause and keyboard controls, plus saved local profiles for quickly loading frequently used rules. The last-used rules also load automatically. Browser restrictions cannot enforce operating-system policy or prevent deliberate external input.
-- Accuracy comparison, weakness-based drills, endurance practice, dashboard and filtered analytics.
+- Exam Simulation with four one-click presets at the top and a collapsed Custom exam rules builder and saved local profiles section for configurable duration, passage display, pause, and keyboard controls. The last-used rules still load automatically. Browser restrictions cannot enforce operating-system policy or prevent deliberate external input.
+- Accuracy comparison, weakness-based drills, endurance practice, dashboard and filtered analytics that ignore unscored and legacy records.
 - Custom passages and plain text import; all built-in material is synthetic.
-- Local training recommendations, backup/restore with dashboard reminders and last-backup status, CSV export, a plain-language glossary of metrics, and offline practice after the first successful online load.
-- Installable PWA manifest and icons, self-hosted fonts (no third-party font or CDN requests), a first-run “Start here” path, an in-app candidate guide, and keyboard-accessible dialogs with focus restoration.
+- Local training recommendations, visible backup/restore with status reminders and snoozing, CSV export, a plain-language glossary of metrics, and offline practice after the first successful online load.
+- Installable PWA manifest and icons, self-hosted fonts (no third-party font or CDN requests), a first-run "Start here" path, an in-app candidate guide, and keyboard-accessible dialogs with focus restoration.
 
-Chrome and Chromium-based desktop browsers are the primary target. Firefox has a production-preview smoke check (`npm run test:e2e:firefox`); Safari has not been verified. Desktop physical-keyboard practice best reflects typing-test preparation. Mobile layouts support review and practice, but a virtual keyboard does not reproduce a physical examination keyboard. No official AP High Court preset or official scoring rule is claimed; configure the generic simulation from the candidate's current official instructions when available.
+Chrome and Chromium-based desktop browsers are the primary target. Firefox has a production-preview smoke check (`npm run test:e2e:firefox`); Safari has not been verified. Desktop physical-keyboard practice best reflects typing-test preparation. Mobile layouts support review and practice, but a virtual keyboard does not reproduce a physical examination keyboard. Presets are independent practice simulations: confirm the latest rules and cutoffs in your official notification.
 
 ## Build and deploy
 
@@ -99,9 +168,15 @@ The core app is a static progressive web app and can be served from any static h
 
 `vercel.json` sets a same-origin Content Security Policy (no third-party scripts, fonts, or analytics), frame denial, nosniff, referrer and permissions policies, HSTS, no-store caching for `sw.js`, revalidation for the manifest, and immutable caching for fingerprinted icons. Local production preview uses the same headers, and `e2e/security.spec.ts` checks them. If you deploy elsewhere, reproduce equivalent headers over HTTPS; see [SECURITY.md](SECURITY.md).
 
-The production build emits the web app manifest (`/manifest.webmanifest`), 192/512/maskable/apple-touch icons, and a service worker that precaches the shell, built assets, self-hosted font files, manifest, and icons. Offline use requires one successful online load so the service worker can install; AI generation always requires connectivity. Service worker updates wait until the user chooses the update action while no active session is running.
+The production build emits the web app manifest (`/manifest.webmanifest`), 192/512/maskable/apple-touch icons, and a service worker that precaches the shell, built assets, self-hosted font files, manifest, and icons. Offline use requires one successful online load so the service worker can install. Service worker updates wait until the user chooses the update action while no active session is running.
 
 Use a current Chrome or Chromium-based browser and a physical keyboard for timed typing practice. Practice records and settings stay in that browser's local IndexedDB and LocalStorage; they do not sync across devices. Export and keep backups regularly.
+
+## Optional: AI Passage Lab
+
+The AI Passage Lab is off by default and kept separate from the local-first practice flow. Ordinary practice, presets, results, history, and backups do not require it, and the app stays fully local unless you deploy and configure the optional generation endpoint.
+
+AI generation requires connectivity and a Vercel-compatible serverless route (`api/generate.ts`) configured with server-only `AI_PROVIDER_ID`, `AI_BASE_URL`, `AI_MODEL`, and `AI_API_KEY`, plus a private `AI_ACCESS_KEY` (32 or more characters); see `.env.example`. Configure these only in the deployment environment. The route's in-memory per-IP rate limit is best effort and is not global quota enforcement across serverless instances. Automated tests mock the route, so deployers who enable AI generation should verify their own provider configuration separately. API credentials and the temporary AI access key are never included in backups.
 
 ## Accessibility
 
@@ -118,6 +193,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Par
 ## Known limitations
 
 - This is an independent practice tool, not an official examination platform or scoring authority.
+- Preset rules and cutoffs are practice simulations and can change between exam cycles; always rely on the current official notification.
 - Automated accessibility checks are not a substitute for a full audit with assistive-technology users; Safari is not verified.
 - Browser storage is local to one browser profile. Persistent storage reduces eviction risk but does not replace backups, and clearing site data removes local records.
 - Optional AI generation depends on deployment configuration and an external provider; ordinary practice works without it.

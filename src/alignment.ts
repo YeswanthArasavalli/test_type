@@ -51,18 +51,38 @@ export function alignOptimal<T>(expected:T[], typed:T[], equal:(a:T,b:T)=>boolea
   return reversed.reverse();
 }
 
-export function alignAttemptFast(expectedText:string,typedText:string){const expected=[...expectedText],typed=[...typedText];const lookAhead=typed.length<16?1:128;const window=expected.slice(0,Math.min(expected.length,typed.length+lookAhead));return{expected,typed,window,operations:alignSequences(window,typed,(a,b)=>a===b)};}
+/** Reads only the leading code points needed for alignment, so a very long
+ * reference (a continuous 1,000-passage session) is never copied in full on
+ * every keystroke. */
+function codePointWindow(text: string, limit: number) {
+  const result: string[] = [];
+  if (limit <= 0) return result;
+  for (const char of text) {
+    result.push(char);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+function alignWindow(expectedText: string, typedText: string, preferMissing = false) {
+  const typed = [...typedText];
+  const lookAhead = typed.length < 16 ? 1 : 128;
+  const window = codePointWindow(expectedText, typed.length + lookAhead);
+  if (!preferMissing && expectedText.startsWith(typedText)) {
+    const operations: AlignmentOperation[] = [];
+    for (let i = 0; i < typed.length; i++) operations.push({ kind: 'same', expectedIndex: i, typedIndex: i });
+    for (let i = typed.length; i < window.length; i++) operations.push({ kind: 'missing', expectedIndex: i, typedIndex: typed.length });
+    return { typed, window, operations };
+  }
+  return { typed, window, operations: alignSequences(window, typed, (a, b) => a === b, preferMissing) };
+}
+
+export function alignAttemptFast(expectedText: string, typedText: string) {
+  return alignWindow(expectedText, typedText);
+}
 
 export function alignedReferenceCursor(expectedText:string,typedText:string){const {operations,typed}=alignAttemptFast(expectedText,typedText);return operations.reduce((cursor,operation)=>operation.kind==='extra'||operation.typedIndex>=typed.length?cursor:Math.max(cursor,operation.expectedIndex+1),0);}
 
 export function alignAttempt(expectedText: string, typedText: string, preferMissing = false) {
-  const expected = [...expectedText], typed = [...typedText];
-  const lookAhead = typed.length < 16 ? 1 : 128;
-  const window = expected.slice(0, Math.min(expected.length, typed.length + lookAhead));
-  if (!preferMissing && expectedText.startsWith(typedText)) {
-    const operations:AlignmentOperation[]=[]; for(let i=0;i<typed.length;i++)operations.push({kind:'same',expectedIndex:i,typedIndex:i});
-    for(let i=typed.length;i<window.length;i++)operations.push({kind:'missing',expectedIndex:i,typedIndex:typed.length});
-    return {expected,typed,window,operations};
-  }
-  return { expected, typed, window, operations: alignSequences(window, typed, (a, b) => a === b, preferMissing) };
+  return { expected: [...expectedText], ...alignWindow(expectedText, typedText, preferMissing) };
 }

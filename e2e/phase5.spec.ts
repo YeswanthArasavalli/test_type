@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { openExamRules } from './helpers';
 
 const evidenceDir = 'test-results/qa-evidence/phase5';
 test.beforeAll(async () => { await mkdir(evidenceDir, { recursive: true }); });
@@ -20,6 +21,7 @@ test('blind feedback keeps the passage neutral and simulated interruption disabl
   await page.clock.install();
   await page.goto('/');
   await page.locator('.sidebar nav').getByRole('button', { name:'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Preset').selectOption('blind');
   await page.getByLabel('Duration').selectOption('1');
   await page.getByRole('checkbox', { name:/Enable simulated interruption/ }).check();
@@ -48,6 +50,7 @@ test('all global feedback controls persist disabled while scoring and final anal
   await page.locator('.sidebar nav').getByRole('button', { name:'Settings' }).click();
   for (const label of controls) await expect(page.getByRole('checkbox', { name:label, exact:true })).not.toBeChecked();
   await page.locator('.sidebar nav').getByRole('button', { name:'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1');
   await page.locator('.p2-select select').selectOption('p-01');
   await page.getByRole('button', { name:'Start examination' }).click();
@@ -61,6 +64,7 @@ test('all global feedback controls persist disabled while scoring and final anal
   await page.getByRole('button', { name:'Submit' }).click();
   await expect(page.getByRole('heading', { name:'Session results' })).toBeVisible();
   await expect(page.locator('.p5-result')).toContainText('Final score');
+  await page.locator('details.forensics-disclosure summary').click();
   await expect(page.getByRole('heading', { name:'Detailed mistake analysis' })).toBeVisible();
   await expect(page.locator('.p2-compare-table').first()).toContainText('X');
   await expect(page.locator('.p2-compare-table').nth(1)).toContainText('Wrong word');
@@ -70,14 +74,15 @@ test('accelerated ten-minute printed exam retains scoring, correction, and inter
   await page.clock.install();
   await page.goto('/');
   await page.locator('.sidebar nav').getByRole('button', { name:'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Preset').selectOption('printed');
   await page.getByLabel('Duration').selectOption('10');
   await page.getByLabel('Allow early submission').check();
   await page.getByLabel('Profile').selectOption('standard');
   await page.getByRole('checkbox', { name:/Enable simulated interruption/ }).check();
   await page.getByLabel('Simulated interruption length').selectOption('15');
-  await page.getByLabel('Timing').selectOption('fixed');
-  await page.getByLabel('Number').selectOption('1');
+  await page.getByRole('combobox', { name: 'Timing', exact: true }).selectOption('fixed');
+  await page.getByRole('combobox', { name: 'Number', exact: true }).selectOption('1');
   await expect(page.locator('.p2-passage')).toBeVisible();
   await expect(page.getByRole('button', { name:'Print reference / Save as PDF' })).toBeVisible();
   await page.screenshot({ path: `${evidenceDir}/04-printed-paper-setup.png`, fullPage: true });
@@ -98,6 +103,7 @@ test('accelerated ten-minute printed exam retains scoring, correction, and inter
   await expect(page.locator('.p5-result')).toContainText('Backspace actions');
   await expect(page.locator('.p5-result')).toContainText('Simulated interruptions');
   await expect(page.locator('.p5-result')).toContainText('15s');
+  await page.locator('details.forensics-disclosure summary').click();
   await expect(page.getByRole('heading', { name:'Detailed mistake analysis' })).toBeVisible();
   await page.screenshot({ path: `${evidenceDir}/05-scoring-mistake-results.png`, fullPage: true });
 });
@@ -105,6 +111,7 @@ test('accelerated ten-minute printed exam retains scoring, correction, and inter
 test('approved scoring profiles are selectable and short attempts are marked insufficient', async ({ page }) => {
   await page.goto('/');
   await page.locator('.sidebar nav').getByRole('button', { name:'Exam Simulation' }).click();
+  await openExamRules(page);
   const profile = page.getByLabel('Profile');
   for (const [id, label] of [['no-penalty','No penalty'],['standard','Standard'],['competitive','Competitive'],['extreme','Extreme'],['custom','Custom scoring profile']]) {
     await expect(profile.locator(`option[value="${id}"]`)).toContainText(label);

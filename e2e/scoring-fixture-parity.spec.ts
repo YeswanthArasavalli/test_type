@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openExamRules } from './helpers';
 
 const title='Canonical scoring fixture passage';
 const reference='attachments. The court shall record each notice, date, and exhibit.';
@@ -13,6 +14,7 @@ async function addReference(page:Page) {
 
 async function openExam(page:Page, profile:string, options:{allowBackspace:boolean;printed?:boolean;maxWords?:number;custom?:boolean}) {
   await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await openExamRules(page);
   await page.getByLabel('Profile').selectOption(profile);
   await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check();

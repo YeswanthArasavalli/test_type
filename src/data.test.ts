@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildContinuousPassage, filterPassages, passages, phase1Passages } from './passages';
+import { buildContinuousPassage, filterPassages, passageTier, passages, phase1Passages } from './passages';
 import { genericExamConfiguration, validateExamConfiguration } from './exam';
 import { EXAM_PROFILES_KEY, emptyExamProfileStore, loadExamProfileStore, persistExamProfileStore, upsertExamProfile } from './examProfiles';
-import { loadBackupStatus, recordBackupExported } from './backupStatus';
+import { backupReminder, dismissBackupReminder, loadBackupStatus, recordBackupExported } from './backupStatus';
 import { buildBackup,clearUserData,defaultSettings,loadSettings,normalizeSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,validateBackup,type CustomPassage,type Session,type StoredExam } from './storage';
+import { aggregateAnalytics, unifyRecords } from './analytics';
+import { currentProvenance } from './provenance';
 
 describe('passage library', () => {
   it('contains 50 distinct original practice passages across categories and difficulty levels', () => {
@@ -13,8 +15,10 @@ describe('passage library', () => {
   it('filters by category, difficulty, and length', () => {
     const legalExpert = filterPassages('Legal English', 'Expert');
     expect(legalExpert.length).toBeGreaterThan(0); expect(legalExpert.every((p) => p.category === 'Legal English' && p.difficulty === 'Expert')).toBe(true);
-    expect(filterPassages('All', 'All', 'Long').every((p) => p.text.length >= 520)).toBe(true);
-    expect(filterPassages('All', 'All', 'Long').length).toBeGreaterThan(0);
+    const longPassages = filterPassages('All', 'All', 'Long');
+    expect(longPassages.length).toBeGreaterThan(0);
+    expect(longPassages.every((p) => passageTier(p) === 'Long' && p.text.trim().split(/\s+/).length >= 450)).toBe(true);
+    expect(filterPassages('All', 'All', 'Short').every((p) => passageTier(p) === 'Short' && p.text.trim().split(/\s+/).length >= 50 && p.text.trim().split(/\s+/).length <= 90)).toBe(true);
     expect(passages.filter((p) => p.text.includes('\n\n')).length).toBeGreaterThanOrEqual(5);
   });
   it('offers the complete unique passage library as a continuous set for long timed sessions', () => {
@@ -74,8 +78,43 @@ describe('local persistence', () => {
   });
   it('calculates dashboard figures from actual stored sessions', () => {
     const base = { grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, entryEvents: 103, correctEntryEvents: 101, incorrectEntryEvents: 2, historicalAccuracy: 98.1, uncorrectedMistakes: 0, completion: 40, activeSeconds: 65, passageId: 'p-01', passageTitle: 'One', mode: 'Practice' as const, duration: 65 };
-    const sessions = [{ ...base, id: 'today', completedAt: new Date().toISOString() }, { ...base, id: 'old', netWpm: 24, accuracy: 96, completedAt: '2026-01-01T00:00:00.000Z' }];
+    const scored = { scoringProfile: { id: 'standard', name: 'Standard' }, score: { performanceEligible: true, scoreAvailable: true }, provenance: currentProvenance() };
+    const sessions = [{ ...base, ...scored, id: 'today', completedAt: new Date().toISOString() }, { ...base, ...scored, id: 'old', netWpm: 24, accuracy: 96, completedAt: '2026-01-01T00:00:00.000Z' }] as unknown as Session[];
     expect(summarize(sessions)).toMatchObject({ todaySeconds: 65, todayCount: 1, totalCount: 2, averageWpm: 21, bestWpm: 24, averageAccuracy: 93 });
+  });
+  it('excludes legacy, unscored, no-penalty, and implausibly short records from dashboard bests and averages', () => {
+    const base = { grossWpm: 20, netWpm: 18, accuracy: 90, entered: 100, correct: 90, incorrect: 10, correctedMistakes: 2, remainingMistakes: 10, errorPercentage: 10, wordsTyped: 20, entryEvents: 103, correctEntryEvents: 101, incorrectEntryEvents: 2, historicalAccuracy: 98.1, uncorrectedMistakes: 0, completion: 40, activeSeconds: 65, passageId: 'p-01', passageTitle: 'One', mode: 'Practice' as const, duration: 65, completedAt: new Date().toISOString() };
+    const good = { ...base, scoringProfile: { id: 'standard', name: 'Standard' }, score: { performanceEligible: true, scoreAvailable: true }, provenance: currentProvenance(), legacyRecord: false };
+    const legacy = { ...base, id: 'legacy', netWpm: 99, accuracy: 100, legacyRecord: true };
+    const noPenalty = { ...good, id: 'no-penalty', netWpm: 120, scoringProfile: { id: 'no-penalty', name: 'No penalty' } };
+    const notEligible = { ...good, id: 'not-eligible', netWpm: 130, score: { performanceEligible: false, scoreAvailable: true } };
+    const scoreless = { ...base, id: 'scoreless', netWpm: 140 };
+    const tooShort = { ...good, id: 'too-short', netWpm: 150, duration: 5, activeSeconds: 5 };
+    const result = summarize([good, legacy, noPenalty, notEligible, scoreless, tooShort] as unknown as Session[]);
+    expect(result).toMatchObject({ totalCount: 5, todayCount: 5, averageWpm: 18, bestWpm: 18, averageAccuracy: 90 });
+  });
+  it('marks legacy stored sessions without provenance and preserves the flags without losing records', async () => {
+    const row = { id: 'legacy-row', passageId: 'p-01', passageTitle: 'Earlier session', mode: 'Practice', completedAt: '2026-01-01T00:00:00.000Z', duration: 30, grossWpm: 99, netWpm: 98, accuracy: 100, entered: 100, correct: 100, incorrect: 0, correctedMistakes: 0, remainingMistakes: 0, errorPercentage: 0, wordsTyped: 20, completion: 100, activeSeconds: 30 };
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('ap-typing-trainer', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('sessions', { keyPath: 'id' });
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => { const db = req.result; const tx = db.transaction('sessions', 'readwrite'); tx.objectStore('sessions').add(row); tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => { db.close(); reject(tx.error); }; };
+    });
+    const sessions = await readSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ id: 'legacy-row', legacyRecord: true });
+    expect(sessions[0]?.legacyReason).toMatch(/provenance/i);
+    expect(summarize(sessions)).toMatchObject({ totalCount: 0, bestWpm: 0, averageWpm: 0, averageAccuracy: 0 });
+    const records = unifyRecords(sessions, []);
+    expect(records[0]).toMatchObject({ legacyRecord: true });
+    expect(aggregateAnalytics(records)).toMatchObject({ bestWpm: null, averageSessionWpm: null, weightedGrossWpm: null, scoreProfiles: [] });
+    const backup = await buildBackup();
+    await clearUserData();
+    await restoreBackup(JSON.parse(JSON.stringify(backup)));
+    const restored = await readSessions();
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ id: 'legacy-row', legacyRecord: true });
   });
   it('round-trips all local records and preferences through a non-destructive versioned backup', async()=>{
     const metrics={grossWpm:30,netWpm:28,accuracy:95,entered:100,correct:95,incorrect:5,correctedMistakes:2,remainingMistakes:3,errorPercentage:5,wordsTyped:20,entryEvents:105,correctEntryEvents:100,incorrectEntryEvents:5,historicalAccuracy:95.2,uncorrectedMistakes:3,completion:50,activeSeconds:120};
@@ -124,5 +163,25 @@ describe('local persistence', () => {
     expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),examProfiles:[{id:'bad',name:'',configuration:config}]})).toThrow(/invalid or incompatible record/);
     expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),examProfiles:'nope'})).toThrow(/invalid or incompatible record/);
     expect(()=>validateBackup({...JSON.parse(JSON.stringify(backup)),minimumAppVersion:'v2.0'})).toThrow(/newer app version/);
+  });
+  it('preserves backup-status metadata through export, clear, and restore without re-triggering the reminder',async()=>{
+    const now=new Date('2026-12-20T00:00:00.000Z');
+    recordBackupExported(20,now);
+    const backup=await buildBackup();
+    expect(backup.backupStatus).toMatchObject({sessionsAtBackup:20,lastBackupAt:now.toISOString()});
+    await clearUserData();
+    expect(loadBackupStatus().lastBackupAt).toBeNull();
+    await restoreBackup(JSON.parse(JSON.stringify(backup)));
+    const restored=loadBackupStatus();
+    expect(restored).toMatchObject({sessionsAtBackup:20,lastBackupAt:now.toISOString()});
+    expect(backupReminder(restored,20,new Date('2026-12-21T00:00:00.000Z'))).toBeNull();
+    expect(backupReminder(restored,21,new Date('2026-12-21T00:00:00.000Z'))).toBeNull();
+    expect(backupReminder(restored,30,new Date('2026-12-21T00:00:00.000Z'))?.kind).toBe('sessions');
+    dismissBackupReminder(restored,now);
+    const dismissed=await buildBackup();
+    await clearUserData();
+    await restoreBackup(JSON.parse(JSON.stringify(dismissed)));
+    expect(loadBackupStatus().dismissedAt).toBe(now.toISOString());
+    expect(backupReminder(loadBackupStatus(),90,new Date('2027-06-01T00:00:00.000Z'))).toBeNull();
   });
 });

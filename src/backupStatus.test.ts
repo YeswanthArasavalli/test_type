@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BACKUP_STATUS_KEY, backupReminder, clearBackupStatus, emptyBackupStatus, formatLastBackup, loadBackupStatus, normalizeBackupStatus, recordBackupExported } from './backupStatus';
+import { BACKUP_STATUS_KEY, backupReminder, clearBackupStatus, dismissBackupReminder, emptyBackupStatus, formatLastBackup, loadBackupStatus, normalizeBackupStatus, recordBackupExported, snoozeBackupReminder } from './backupStatus';
 
 const now = new Date('2026-12-25T12:00:00.000Z');
 
@@ -35,8 +35,8 @@ describe('local backup reminders', () => {
 
     const recent = recordBackupExported(3, new Date('2026-12-24T12:00:00.000Z'));
     expect(backupReminder(recent, 3, now)).toBeNull();
-    expect(backupReminder(recent, 7, now)).toBeNull();
-    expect(backupReminder(recent, 8, now)).toMatchObject({ kind: 'sessions', sessionsSince: 5 });
+    expect(backupReminder(recent, 12, now)).toBeNull();
+    expect(backupReminder(recent, 13, now)).toMatchObject({ kind: 'sessions', sessionsSince: 10 });
 
     const stale = recordBackupExported(3, new Date('2026-12-17T12:00:00.000Z'));
     expect(backupReminder(stale, 3, now)).toMatchObject({ kind: 'stale', daysSince: 8 });
@@ -44,5 +44,23 @@ describe('local backup reminders', () => {
 
     const yesterday = recordBackupExported(3, new Date('2026-12-24T13:00:00.000Z'));
     expect(backupReminder(yesterday, 3, new Date('2026-12-25T13:00:00.000Z'))).toBeNull();
+  });
+
+  it('snoozes for five sessions or seven days and dismisses persistently', () => {
+    const staleAt = new Date('2026-12-17T12:00:00.000Z');
+    const stale = recordBackupExported(3, staleAt);
+    expect(backupReminder(stale, 3, now)).toMatchObject({ kind: 'stale' });
+    const snoozed = snoozeBackupReminder(stale, 3, now);
+    expect(loadBackupStatus()).toMatchObject(snoozed);
+    expect(backupReminder(snoozed, 3, now)).toBeNull();
+    expect(backupReminder(snoozed, 7, new Date('2026-12-31T12:00:00.000Z'))).toBeNull();
+    expect(backupReminder(snoozed, 8, now)).toMatchObject({ kind: 'stale' });
+    expect(backupReminder(snoozed, 3, new Date('2027-01-02T12:00:00.000Z'))).toMatchObject({ kind: 'stale' });
+    const dismissed = dismissBackupReminder(stale, now);
+    expect(loadBackupStatus()).toMatchObject(dismissed);
+    expect(backupReminder(dismissed, 30, new Date('2027-03-01T12:00:00.000Z'))).toBeNull();
+    const reexported = recordBackupExported(9, now);
+    expect(reexported).toEqual({ lastBackupAt: now.toISOString(), sessionsAtBackup: 9 });
+    expect(backupReminder(reexported, 9, now)).toBeNull();
   });
 });

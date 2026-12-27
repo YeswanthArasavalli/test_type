@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { openExamRules } from './helpers';
 
 const longAuditTitle = 'Assessment of a Disputed Service Record';
 const auditText = 'The Court, on 12 May, received two records.\nThe clerk filed the original.';
@@ -11,7 +12,8 @@ async function addCustomPassage(page:Page, title:string, text:string) {
   await page.getByRole('button',{name:'Save passage'}).click();
 }
 async function startCustomExam(page:Page, title:string) {
-  if (await page.getByLabel('Profile').count() === 0) await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  if (await page.getByLabel('Profile').count() === 0) await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
+  await openExamRules(page);
   await page.getByLabel('Profile').selectOption('standard');
   await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check();
@@ -54,7 +56,7 @@ test('keyboard-driven production reproduction aligns one missing letter and one 
 
 test('custom scoring charges a Backspace deletion exactly once', async ({page}) => {
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('custom');
   await page.getByLabel('Basis').selectOption('entry-events');
   await page.getByLabel('Maximum marks').fill('100');
@@ -82,7 +84,7 @@ test('custom scoring charges a Backspace deletion exactly once', async ({page}) 
 
 test('Backspace action metrics include no-op, repeated, and middle-text edits', async ({page}) => {
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check(); await page.getByLabel('Backspace',{exact:true}).check(); await page.getByLabel('Text selection',{exact:true}).check();
   await selectPassageByTitle(page,'Clear Communication'); await page.getByRole('button',{name:'Start examination'}).click();
   const input=page.getByRole('textbox',{name:'Examination typing input'});
@@ -111,7 +113,7 @@ test('saved practice metrics and edit summary share the observed Backspace count
 
 test('custom scoring charges one deleted emoji grapheme once', async ({page}) => {
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('custom');
   await page.getByLabel('Basis').selectOption('entry-events');
   await page.getByLabel('Maximum marks').fill('100');
@@ -137,7 +139,7 @@ test('custom scoring charges one deleted emoji grapheme once', async ({page}) =>
 
 test('browser Backspace counts the requested Unicode grapheme fixtures', async ({page}) => {
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('custom');
   await page.getByLabel('Basis').selectOption('entry-events');
   await page.getByLabel('Maximum marks').fill('100');
@@ -189,21 +191,21 @@ test('partial final words stay incomplete on manual submission and timer expiry'
   await page.getByRole('button',{name:'Start accuracy attempt'}).click();
   await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
   await page.getByRole('button',{name:'Submit attempt'}).click();
-  const accuracyResultText = await page.locator('.p5-result').innerText();
+  const accuracyResultText = await page.locator('.p5-result').textContent() ?? '';
   expect(accuracyResultText.match(/Incomplete final word:/g)).toHaveLength(1);
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
   await expect(page.locator('.p2-compare-table').first()).toContainText('Punctuation differs');
   await expect(page.locator('.p2-compare-table').last()).not.toContainText('reader');
 
   await page.getByRole('button',{name:'Return'}).click();
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1');
   await selectPassageByTitle(page,'Clear Communication');
   await page.getByRole('button',{name:'Start examination'}).click();
   await page.getByRole('textbox',{name:'Examination typing input'}).fill(answer);
   await page.clock.fastForward(60_500);
   await expect(page.getByRole('heading',{name:'Session results'})).toBeVisible();
-  await expect(page.getByText('Incomplete final word: attachments. / typed a / not typed ttachments.')).toBeVisible();
+  await expect(page.getByText('Incomplete final word: attachments. / typed a / not typed ttachments.').first()).toBeVisible();
   await expect(page.locator('.p5-result')).not.toContainText('attachments. a substitution');
 });
 
@@ -214,7 +216,7 @@ test('mistyped unfinished final word shows its unattempted suffix without a word
   const answer="The reader's check includes attache";
   await addCustomPassage(page,'Phase 5I incomplete word',reference);
   const start=async()=>{
-    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
     await page.getByLabel('Profile').selectOption('custom'); await page.getByLabel('Basis').selectOption('word-errors');
     await page.getByLabel('Maximum marks').fill('100'); await page.getByLabel('Per incorrect word').fill('5');
     await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check();
@@ -236,7 +238,7 @@ test('mistyped unfinished final word shows its unattempted suffix without a word
 test('empty manual and timer-expired exams stay separate from completed performance totals', async ({page}) => {
   await page.clock.install(); await page.goto('/');
   const start=async()=>{
-    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
     await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Allow early submission').check();
     await page.getByRole('button',{name:'Start examination'}).click();
   };
@@ -300,7 +302,7 @@ test('renders result plain-language markers, separators, and navigation as Unico
 test('two pages sharing storage keep one active owner and one terminal record after reload', async ({page}) => {
   await page.clock.install();
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check();
   await page.getByRole('button',{name:'Start examination'}).click();
@@ -331,7 +333,7 @@ test('actual reload recovers an exam and repeated reload cannot duplicate its re
   await startCustomExam(page,'Phase 5F reload record');
   await page.getByRole('textbox',{name:'Examination typing input'}).pressSequentially('The Court');
   await page.reload();
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await expect(page.getByRole('status').filter({ hasText: 'interrupted session was recovered' })).toContainText('interrupted session was recovered');
   await page.reload();
   await page.locator('.sidebar nav').getByRole('button',{name:'Practice History'}).click();
@@ -344,7 +346,7 @@ test('actual reload recovers an exam and repeated reload cannot duplicate its re
 
 test('rendered long-answer result keeps the exact 876-character prefix free of omission errors', async ({page}) => {
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('extreme');
   await page.getByLabel('Duration').selectOption('10');
   await page.getByLabel('Allow early submission').check();
@@ -413,8 +415,9 @@ test('endurance reload recovery preserves captured text, elapsed time and interr
 test('live WPM remains neutral for the first five active seconds', async ({page}) => {
   await page.clock.install();
   await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1');
+  await page.getByLabel('Live WPM', { exact: true }).check();
   await page.getByRole('button',{name:'Start examination'}).click();
   await page.getByRole('textbox',{name:'Examination typing input'}).pressSequentially('The');
   await expect(page.locator('.p2-live')).toContainText('Calculating');
@@ -433,7 +436,7 @@ test('sequential corrected whitespace keeps one ordinary historical penalty acro
     { profile:'extreme', expected:'93.00 / 100', ordinary:'1 / 2', backspace:'1 / 5' },
   ];
   for (const item of cases) {
-    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
     await page.getByLabel('Profile').selectOption(item.profile);
     await page.getByLabel('Duration').selectOption('1');
     await page.getByLabel('Allow early submission').check();
@@ -456,7 +459,7 @@ test('sequential corrected whitespace keeps one ordinary historical penalty acro
     await page.getByRole('button',{name:'Try again'}).click();
   }
 
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('custom');
   await page.getByLabel('Maximum marks').fill('80');
   await page.getByLabel('Per typing mistake').fill('0.75');
@@ -484,7 +487,7 @@ test('leading, trailing and multiple corrected spaces are ordinary events while 
   const passage='The Court, on 12 May, received two records.\nThe clerk filed the original.';
   await addCustomPassage(page,'Phase 5G whitespace cases',passage);
   const run=async (answer:()=>Promise<void>, expected:string, ordinary:string, backspaces:string) => {
-    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
     await page.getByLabel('Profile').selectOption('standard'); await page.getByLabel('Duration').selectOption('1');
     await page.getByLabel('Allow early submission').check(); await page.getByLabel('Backspace',{exact:true}).check();
     await page.getByLabel('Finish when passage is complete').uncheck(); await selectPassageByTitle(page,'Phase 5G whitespace cases');
@@ -505,7 +508,7 @@ test('a corrected extra letter and corrected symbol retain ordinary and invalid 
   test.setTimeout(90_000);
   await page.goto('/'); const passage='Court records require clear review.'; await addCustomPassage(page,'Phase 5G corrected character classes',passage);
   const run=async (typed:string, corrected:string, expectedScore:string, ordinary:string, invalid:string) => {
-    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+    await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
     await page.getByLabel('Profile').selectOption('standard'); await page.getByLabel('Duration').selectOption('1');
     await page.getByLabel('Allow early submission').check(); await page.getByLabel('Backspace',{exact:true}).check();
     await page.getByLabel('Finish when passage is complete').uncheck(); await selectPassageByTitle(page,'Phase 5G corrected character classes');
@@ -515,7 +518,7 @@ test('a corrected extra letter and corrected symbol retain ordinary and invalid 
     await page.getByRole('button',{name:'Try again'}).click();
   };
   await run(`${passage}x`,'', '98.50 / 100','1 / 0.5','0 / 0');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('standard'); await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check(); await page.getByLabel('Backspace',{exact:true}).check();
   await page.getByLabel('Finish when passage is complete').uncheck(); await selectPassageByTitle(page,'Phase 5G corrected character classes');
@@ -555,7 +558,7 @@ test('repeated-word insertion charges inserted characters once and keeps subsequ
 
 test('printed reference is absent from active and interruption DOM and returns in the result', async ({page}) => {
   await page.clock.install(); await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Preset').selectOption('printed');
   await expect(page.getByText(/visible here for inspection and printing/)).toBeVisible();
   const passage=page.locator('.p2-passage'); const referenceText=await passage.innerText();
@@ -582,7 +585,7 @@ test('printed reference is absent from active and interruption DOM and returns i
 });
 
 test('printed reference stays hidden with every feedback switch off after setup changes', async ({page}) => {
-  await page.goto('/'); await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.goto('/'); await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Preset').selectOption('printed');
   for (const name of ['Correct characters','Incorrect characters','Current character','Current word','Completed text','Follow position','Live WPM','Live accuracy','Live error count','Timer']) {
     const checkbox=page.locator('.p5-config').getByRole('checkbox',{name,exact:true}); if(await checkbox.isChecked()) await checkbox.uncheck();
@@ -602,7 +605,7 @@ test('printed reference stays hidden with every feedback switch off after setup 
 
 test('saved target settings and endurance pause duration remain visible after setting changes and reload recovery', async ({page}) => {
   await page.clock.install(); await page.goto('/');
-  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click();
+  await page.locator('.sidebar nav').getByRole('button',{name:'Exam Simulation'}).click(); await openExamRules(page);
   await page.getByLabel('Profile').selectOption('standard'); await page.getByLabel('Duration').selectOption('1');
   await page.getByLabel('Allow early submission').check(); await selectPassageByTitle(page,'Clear Communication');
   await page.getByRole('button',{name:'Start examination'}).click();
@@ -617,7 +620,7 @@ test('saved target settings and endurance pause duration remain visible after se
   await page.getByRole('button',{name:'Close'}).click();
 
   await page.locator('.sidebar nav').getByRole('button',{name:'Endurance Training'}).click();
-  await page.getByLabel('Minutes').selectOption('5'); await page.getByRole('button',{name:'Start endurance session'}).click();
+  await page.getByRole('combobox', { name: 'Minutes' }).selectOption('5'); await page.getByRole('button',{name:'Start endurance session'}).click();
   await page.getByRole('button',{name:'Pause'}).click(); await page.clock.runFor(12_000);
   await page.getByRole('button',{name:'Resume'}).click(); await page.clock.runFor(2_100); await page.reload();
   await page.clock.runFor(8_100); await page.locator('.sidebar nav').getByRole('button',{name:'Endurance Training'}).click();
