@@ -110,7 +110,7 @@ try {
   await page.getByRole('button', { name: 'Practice History' }).click();
   await page.getByText('Clear Communication').waitFor();
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByRole('heading', { name: 'Training dashboard' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Practice history' }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Practice History' }).click();
   await page.getByText('Clear Communication').waitFor();
 

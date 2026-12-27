@@ -28,6 +28,26 @@ import { unifyRecords } from './analytics';
 import { deleteCustomPassage,readCustomPassages,readPlanCompletions,saveCustomPassage,savePlanCompletion,clearUserData,type CustomPassage,type PlanCompletion } from './storage';
 
 type Page = 'Dashboard' | 'Typing Practice' | 'Timed Tests' | 'Exam Simulation' | 'Accuracy Practice' | 'Targeted Drills' | 'Endurance Training' | 'Passage Library' | 'Practice History' | 'Settings' | 'Analytics' | 'Training Plan' | 'Custom Passages' | 'AI Passage Lab';
+const pageRoutes: Record<Page, string> = {
+  Dashboard: 'dashboard',
+  'Typing Practice': 'practice',
+  'Timed Tests': 'timed',
+  'Exam Simulation': 'exam',
+  'Accuracy Practice': 'accuracy',
+  'Targeted Drills': 'drills',
+  'Endurance Training': 'endurance',
+  'Passage Library': 'library',
+  'Practice History': 'history',
+  Settings: 'settings',
+  Analytics: 'analytics',
+  'Training Plan': 'training-plan',
+  'Custom Passages': 'custom-passages',
+  'AI Passage Lab': 'ai-lab',
+};
+const hashRoutes = new Map(Object.entries(pageRoutes).map(([name, slug]) => [`#/${slug}`, name as Page]));
+function pageFromHash(hash = window.location.hash): Page | null {
+  return hashRoutes.get(hash.trim().toLowerCase().replace(/\/+$/u, '')) ?? null;
+}
 const nav: Array<{ name: Page; mark: string }> = [
   { name: 'Dashboard', mark: '⌂' }, { name: 'Typing Practice', mark: '⌨' }, { name: 'Timed Tests', mark: '◷' },
   { name: 'Passage Library', mark: '▤' }, { name: 'Practice History', mark: '◴' }, { name: 'Settings', mark: '⚙' },
@@ -37,7 +57,7 @@ nav.splice(3, 0, { name: 'Exam Simulation', mark: 'E' }, { name: 'Accuracy Pract
 nav.splice(8,0,{name:'Analytics',mark:'G'},{name:'Training Plan',mark:'P'},{name:'Custom Passages',mark:'C'},{name:'AI Passage Lab',mark:'AI'});
 
 export default function App() {
-  const [page, setPage] = useState<Page>('Dashboard');
+  const [page, setPage] = useState<Page>(() => pageFromHash() ?? 'Dashboard');
   const [sessions, setSessions] = useState<Session[]>([]);
   const [examRecords, setExamRecords] = useState<StoredExam[]>([]);
   const [customPassages,setCustomPassages]=useState<CustomPassage[]>([]);const [planCompletions,setPlanCompletions]=useState<PlanCompletion[]>([]);
@@ -123,7 +143,7 @@ export default function App() {
     hardCopyRef.current = policy.hardCopy === true; setHardCopySession(policy.hardCopy === true);
     scoringProfileRef.current = { ...profile }; sessionPoolRef.current = pool; editingActionsRef.current = { backspaceActions:0, deleteActions:0, invalidKeyActions:0 }; const run = minutes ? buildContinuousPassage(passage, pool) : { ...passage, text: keyboardFriendlyPracticeText(passage.text) };
     setSourcePassage(passage); setPreviewPassage(null); setSelected(run); setDuration(minutes); setAllowPause(policy.allowPause !== false); setAnswer(''); setTypingLedger(emptyTypingLedger); editRangeRef.current = null; setElapsed(0); setStartedAt(null); startedAtRef.current = null; pausedAtRef.current = null; setPaused(false); setResult(null); setActive(true); finalized.current = false;
-    setPage(minutes ? 'Timed Tests' : 'Typing Practice');
+    goPage(minutes ? 'Timed Tests' : 'Typing Practice');
     requestAnimationFrame(() => { window.scrollTo(0, 0); typingRef.current?.focus(); });
   }
   function restart() { if (sourcePassage) begin(sourcePassage, duration, scoringProfileRef.current, sessionPoolRef.current, { allowPause, hardCopy: hardCopyRef.current }); }
@@ -141,12 +161,26 @@ export default function App() {
     try { persistSettings(updated); } catch { setNotice('Settings could not be saved to local storage.'); }
   }
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
-  function goPage(next: Page) { window.scrollTo(0, 0); setPage(next); }
+  function goPage(next: Page) {
+    const nextHash = `#/${pageRoutes[next]}`;
+    if (window.location.hash !== nextHash) window.location.hash = nextHash;
+    setPage(next);
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = pageFromHash();
+      if (next) setPage(next);
+      else if (!window.location.hash || window.location.hash === '#') setPage('Dashboard');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   return <div className="shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <aside className={`sidebar${mobileNavOpen ? ' mobile-open' : ''}`} onKeyDown={(event)=>{if(event.key==='Escape')setMobileNavOpen(false);}}>
-      <a className="brand" href="#dashboard" onClick={(e) => { e.preventDefault(); goPage('Dashboard'); }} title="TestType — Typing Exam Simulator. Practice under pressure. Improve with precision."><span className="brand-icon" aria-hidden="true">T<span>.</span></span><span><strong>TestType</strong><small>Typing Exam Simulator</small></span></a>
+      <a className="brand" href="#/dashboard" onClick={(e) => { e.preventDefault(); goPage('Dashboard'); }} title="TestType — Typing Exam Simulator. Practice under pressure. Improve with precision."><span className="brand-icon" aria-hidden="true">T<span>.</span></span><span><strong>TestType</strong><small>Typing Exam Simulator</small></span></a>
       <button className="mobile-menu-toggle" type="button" aria-controls="main-navigation" aria-expanded={mobileNavOpen} onClick={()=>setMobileNavOpen((open)=>!open)}>{mobileNavOpen?'Close menu':'Menu'}</button>
       <div className="nav-label">WORKSPACE</div>
       <nav id="main-navigation" aria-label="Main navigation" onKeyDown={(event)=>{if(event.key==='Escape')setMobileNavOpen(false);}}>{nav.map(({ name, mark }, index) => <Fragment key={name}>{index === 0 && <div className="nav-section-label" aria-hidden="true">Practice</div>}{index === 3 && <div className="nav-section-label" aria-hidden="true">Exam &amp; skills</div>}{index === 8 && <div className="nav-section-label" aria-hidden="true">Library &amp; insights</div>}{index === 12 && <div className="nav-section-label" aria-hidden="true">History &amp; settings</div>}<button type="button" aria-current={page === name ? 'page' : undefined} className={`nav-item ${page === name ? 'selected' : ''}`} onClick={() => { if (active && allowPause && startedAtRef.current !== null) { pausedAtRef.current = Date.now(); setElapsed((pausedAtRef.current - startedAtRef.current) / 1000); setPaused(true); } setResult(null); setPreviewPassage(null); goPage(name); setMobileNavOpen(false); }}><span className="nav-mark" aria-hidden="true">{mark}</span>{name}{name === 'Timed Tests' && <span className="nav-arrow" aria-hidden="true">&rsaquo;</span>}</button></Fragment>)}</nav>
@@ -155,19 +189,19 @@ export default function App() {
     <main className="main" id="main-content" tabIndex={-1}>
       <header className="topbar"><div className="crumb">PREPARATION <span>/</span> {page.toUpperCase()}</div><div className="top-actions"><button className="guide-button" type="button" aria-label="Open candidate guide" onClick={() => setGuideOpen(true)}>Guide</button>{updateWaiting&&!active&&!phase2Active&&<button className="update-available" onClick={()=>{const onChange=()=>window.location.reload();navigator.serviceWorker.addEventListener('controllerchange',onChange,{once:true});void navigator.serviceWorker.getRegistration().then((r)=>r?.waiting?.postMessage({type:'SKIP_WAITING'}));}}>Update available · reload safely</button>}<span className="today-label">{todayLabel}</span><div className="avatar" aria-hidden="true">Y</div></div></header>
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
-      {page === 'Dashboard' && <PerformanceDashboard records={analyticsRecords} settings={settings} weaknesses={recurringWeaknesses} onPage={(p)=>setPage(p as Page)} onOpenGuide={() => setGuideOpen(true)} />}
+      {page === 'Dashboard' && <PerformanceDashboard records={analyticsRecords} settings={settings} weaknesses={recurringWeaknesses} onPage={(p)=>goPage(p as Page)} onOpenGuide={() => setGuideOpen(true)} />}
       {page === 'Passage Library' && <Library filtered={filtered} category={categoryFilter} difficulty={difficultyFilter} length={lengthFilter} source={sourceFilter} categoryOptions={allCategories} setCategory={setCategoryFilter} setDifficulty={setDifficultyFilter} setLength={setLengthFilter} setSource={setSourceFilter} visible={filtersVisible} setVisible={setFiltersVisible} onOpen={setPreviewPassage} />}
       {(page === 'Typing Practice' || page === 'Timed Tests') && <>{active && selected ? <TypingScreen passage={selected} answer={answer} duration={duration} elapsed={elapsed} paused={paused} hasStarted={startedAt !== null} allowPause={allowPause} hardCopy={hardCopySession} metrics={metric} settings={settings} inputRef={typingRef} editRangeRef={editRangeRef} onAnswer={handleAnswer} onEditKey={(key,repeat)=>{if(key==='Backspace'&&!repeat)editingActionsRef.current.backspaceActions++;if(key==='Delete'&&!repeat)editingActionsRef.current.deleteActions++;if(/^F(?:[1-9]|1[0-2])$/u.test(key)&&!repeat)editingActionsRef.current.invalidKeyActions++;}} onPause={() => { if (paused && pausedAtRef.current !== null && startedAtRef.current !== null) { startedAtRef.current += Date.now() - pausedAtRef.current; setStartedAt(startedAtRef.current); pausedAtRef.current = null; setPaused(false); } else if (startedAtRef.current !== null) { pausedAtRef.current = Date.now(); setElapsed((pausedAtRef.current - startedAtRef.current) / 1000); setPaused(true); } }} onFinish={() => finish(duration ? 'Timed test' : 'Practice', 'manual')} onRestart={restart} /> : result ? <Result session={result} onRestart={restart} onRecalculated={(next) => setResult(next)} onRefresh={refreshData} onLibrary={() => { setResult(null); goPage('Passage Library'); }} /> : <StartTest key={page} page={page} settings={settings} customPassages={customPassages} onStart={begin} onLibrary={() => goPage('Passage Library')} />}</>}
       {page === 'Practice History' && <History sessions={sessions} exams={examRecords} onRefresh={refreshData} />}
        {page === 'Analytics'&&<><AnalyticsPanel records={analyticsRecords} categories={[...new Set([...passages,...customPassages].map((p)=>p.category))]}/><Phase5Analytics records={analyticsRecords}/></>}
-      {page === 'Training Plan'&&<TrainingPlanPanel settings={settings} records={analyticsRecords} weaknesses={recurringWeaknesses} completions={planCompletions} onSettings={changeSettings} onRegenerate={refreshData} onPage={(p)=>setPage(p as Page)} onComplete={(a,date)=>{const value:PlanCompletion={id:`${date}|${a.id}`,activityId:a.id,date,completedAt:new Date().toISOString()};void savePlanCompletion(value).then((added)=>{if(added)setPlanCompletions((x)=>[...x,value]);}).catch(()=>setNotice('Plan completion could not be saved.'));}}/>}
+      {page === 'Training Plan'&&<TrainingPlanPanel settings={settings} records={analyticsRecords} weaknesses={recurringWeaknesses} completions={planCompletions} onSettings={changeSettings} onRegenerate={refreshData} onPage={(p)=>goPage(p as Page)} onComplete={(a,date)=>{const value:PlanCompletion={id:`${date}|${a.id}`,activityId:a.id,date,completedAt:new Date().toISOString()};void savePlanCompletion(value).then((added)=>{if(added)setPlanCompletions((x)=>[...x,value]);}).catch(()=>setNotice('Plan completion could not be saved.'));}}/>}
       {page === 'Custom Passages'&&<PassageManager builtin={passages} custom={customPassages} recentIds={analyticsRecords.slice(0,12).map((r)=>r.passageId)} onSave={async(p)=>{await saveCustomPassage(p);setCustomPassages(await readCustomPassages());}} onDelete={async(id)=>{await deleteCustomPassage(id);setCustomPassages(await readCustomPassages());}} onStart={(p,minutes,hardCopy)=>begin(p,minutes,minutes ? standardProfile : noPenaltyProfile, passages, { allowPause: true, hardCopy })}/>}
       {page === 'AI Passage Lab'&&<GenerationPanel onSave={async(p)=>{await saveCustomPassage(p);setCustomPassages(await readCustomPassages());}}/>}
       {page === 'Settings' && <><div className="content"><section className="settings-card settings-backup-entry" aria-labelledby="settings-backup-entry-title"><div className="settings-section"><div><h2 id="settings-backup-entry-title">Backup &amp; restore</h2><p>Your history lives only in this browser. Download a backup or restore a previous file.</p></div><div className="settings-fields"><button type="button" onClick={() => document.getElementById('backup-restore')?.scrollIntoView({ block: 'start' })}>Open Backup &amp; restore</button></div></div></section></div><SettingsPanel settings={settings} onChange={changeSettings} /><Phase5Settings settings={settings} onChange={changeSettings}/><div className="content"><DataTools records={analyticsRecords} settings={settings} onSettings={changeSettings} onRestore={refreshData} onDelete={async()=>{await clearUserData();setSessions([]);setExamRecords([]);setCustomPassages([]);setPlanCompletions([]);setSettings(loadSettings());}}/></div></>}
       {page === 'Exam Simulation' && <Phase2 mode="exam" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => goPage('Dashboard')} />}
-      {page === 'Accuracy Practice' && <Phase2 mode="accuracy" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => setPage('Dashboard')} />}
-      {page === 'Targeted Drills' && <Phase2 mode="drill" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => setPage('Dashboard')} />}
-      {page === 'Endurance Training' && <Phase2 mode="endurance" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => setPage('Dashboard')} />}
+      {page === 'Accuracy Practice' && <Phase2 mode="accuracy" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => goPage('Dashboard')} />}
+      {page === 'Targeted Drills' && <Phase2 mode="drill" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => goPage('Dashboard')} />}
+      {page === 'Endurance Training' && <Phase2 mode="endurance" targetWpm={settings.targetWpm} targetAccuracy={settings.targetAccuracy} feedback={settings.feedback} customPassages={customPassages} onBusyChange={handlePhase2Busy} onExit={() => goPage('Dashboard')} />}
       {previewPassage && page === 'Passage Library' && <PassageModal passage={previewPassage} onClose={() => setPreviewPassage(null)} onStart={(minutes, hardCopy) => { const p = previewPassage; setPreviewPassage(null); begin(p, minutes, minutes ? standardProfile : noPenaltyProfile, [p, ...allPassages.filter((item) => item.id !== p.id)], { allowPause: true, hardCopy }); }} settings={settings} />}
       <CandidateGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
     </main>

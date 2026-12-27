@@ -20,7 +20,7 @@ test('Firefox smoke: practice, persistence, and offline shell work in the produc
   await page.locator('.sidebar nav').getByRole('button', { name: 'Practice History' }).click();
   await expect(page.locator('.history-row')).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Training dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice history' })).toBeVisible();
   await page.locator('.sidebar nav').getByRole('button', { name: 'Practice History' }).click();
   await expect(page.locator('.history-row')).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -36,13 +36,13 @@ test('Firefox smoke: practice, persistence, and offline shell work in the produc
     return false;
   }), { timeout: 20_000 }).toBe(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Training dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice history' })).toBeVisible();
   expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
   await context.setOffline(true);
   try {
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Training dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Practice history' })).toBeVisible();
     await page.locator('.sidebar nav').getByRole('button', { name: 'Practice History' }).click();
     await expect(page.locator('.history-row')).toHaveCount(1);
   } finally {
