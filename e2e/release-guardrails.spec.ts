@@ -124,6 +124,47 @@ test('session start shows the passage heading and timer at scrollY 0 on a 1366x7
   await expect(page.getByRole('textbox', { name: 'Examination typing input' })).toBeVisible();
 });
 
+test('quick timed practice starts with the passage heading and timer visible at scrollY 0', async ({ page }) => {
+  await page.goto('/');
+  await openPage(page, 'Timed Tests');
+  const quick = page.getByRole('button', { name: 'Quick timed practice: 1 min' });
+  await quick.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await quick.click();
+  const topline = page.locator('.typing-topline');
+  await expect(topline.getByRole('heading')).toBeVisible();
+  const stats = page.locator('.live-stats');
+  await expect(stats).toBeVisible();
+  await expect(stats).toContainText('TIME LEFT');
+  await expect(stats.locator('div').first().locator('strong')).toHaveText(/^\d{2}:\d{2}$/);
+  await expect(page.getByRole('textbox', { name: 'Type the passage here' })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await assertAboveFold(page, '.typing-topline');
+  await assertAboveFold(page, '.live-stats');
+});
+
+test('exam result NET WPM card matches the preset verdict calculation for AP High Court and RRB NTPC', async ({ page }) => {
+  for (const shortTitle of ['AP High Court', 'RRB NTPC']) {
+    await page.goto('/');
+    await openPage(page, 'Exam Simulation');
+    await page.getByRole('button', { name: `Start ${shortTitle} simulation` }).click();
+    const input = page.getByRole('textbox', { name: 'Examination typing input' });
+    await expect(input).toBeVisible();
+    await input.pressSequentially('The registry');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
+    const card = page.locator('.p2-result-card');
+    const status = card.locator('.result-status-panel');
+    await expect(status.locator('.preset-verdict strong')).toHaveText(/^(PASS|FAIL)$/);
+    const coreNet = card.locator('.core-result-grid > div').filter({ hasText: 'NET WPM' }).locator('strong');
+    await expect(coreNet).toHaveText(/^\d+\.\d$/);
+    await card.locator('details.forensics-disclosure summary').click();
+    const presetNet = card.locator('.preset-metrics > div').filter({ hasText: 'Net WPM' }).locator('strong');
+    await expect(presetNet).toHaveText(/^\d+\.\d$/);
+    expect(await coreNet.innerText(), `${shortTitle} core NET WPM should equal preset Net WPM`).toBe(await presetNet.innerText());
+  }
+});
+
 test('exam result keeps core outcomes, PASS/FAIL, and mistake review above the fold with forensics collapsed', async ({ page }) => {
   await page.goto('/');
   await openPage(page, 'Exam Simulation');
@@ -243,11 +284,14 @@ test('backup export, local clear, and restore preserve backup-status metadata wi
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download backup' }).click();
   const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^testtype-backup-\d{4}-\d{2}-\d{2}\.json$/u);
   const backupBuffer = await readFile(await download.path());
   const backup = JSON.parse(backupBuffer.toString('utf8')) as {
+    format: string;
     sessions: unknown[];
     backupStatus?: { lastBackupAt: string | null; sessionsAtBackup: number };
   };
+  expect(backup.format).toBe('type-ap-backup');
   expect(backup.sessions).toHaveLength(12);
   expect(backup.backupStatus?.sessionsAtBackup).toBe(12);
   expect(backup.backupStatus?.lastBackupAt).toBeTruthy();

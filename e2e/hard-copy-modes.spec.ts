@@ -67,6 +67,7 @@ test('Hard Copy mode selects only hard-copy passages in Typing Practice, Timed T
   await expect(page.getByLabel('Practice passage').locator('option')).toHaveCount(1);
   await expect(page.getByLabel('Practice passage').locator('option')).toContainText(HARD_COPY_TITLE);
   await expect(page.getByLabel('Practice passage').locator('option')).toContainText('Hard Copy');
+  await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(/custom-|stom-|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/iu);
   await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(NORMAL_TITLE);
   await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(BUILTIN_TITLE);
   await expect(page.locator('.start-preview')).toContainText(HARD_COPY_TEXT);
@@ -83,6 +84,8 @@ test('Hard Copy mode selects only hard-copy passages in Typing Practice, Timed T
   await expect(page.locator('.start-results-count')).toContainText('1 passage available');
   await expect(page.getByLabel('Practice passage').locator('option')).toHaveCount(1);
   await expect(page.getByLabel('Practice passage').locator('option')).toContainText(HARD_COPY_TITLE);
+  await expect(page.getByLabel('Practice passage').locator('option')).toContainText('Hard Copy');
+  await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(/custom-|stom-|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/iu);
   await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(NORMAL_TITLE);
   await expect(page.getByLabel('Practice passage').locator('option')).not.toContainText(BUILTIN_TITLE);
   await page.getByRole('button', { name: 'Quick timed practice: 1 min' }).click();

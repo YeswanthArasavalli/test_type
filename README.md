@@ -10,7 +10,7 @@
 
 - **Truly local and private:** practice records live in your browser's IndexedDB and preferences in LocalStorage. No login, no server, no analytics, and no third-party requests.
 - **One-click exam presets:** AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST start with their rules pre-applied and report PASS or FAIL with reasons.
-- **Quick timed practice:** start a 1, 5, or 10-minute timed session directly from the practice setup screen.
+- **Quick timed practice:** start a 1, 5, or 10-minute timed session directly from Timed Tests.
 - **Clear results:** five core outcomes (Net WPM, Accuracy, Errors, Backspaces, Time), a plain-English Mistake Review, and expandable Detailed Forensics.
 - **Safe local data:** visible Backup & restore controls, downloadable JSON backups, reminders when a backup is due, and a merge-by-ID restore that never wipes existing records.
 - **Three focused screens:** **Typing Practice** (untimed skill-building), **Timed Tests** (speed and stamina benchmarking), and **Exam Simulation** (exam-hall conditions with one-click presets), so each page has one clear job.

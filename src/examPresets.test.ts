@@ -12,6 +12,7 @@ import {
   isExamPresetId,
   normalizePresetText,
   presetIdFromConfiguration,
+  presetResultNetWpm,
   type ExamPresetId,
   type PresetScoreInput,
 } from './examPresets';
@@ -299,5 +300,21 @@ describe('exam preset scoring', () => {
       expect(empty.status, `${preset.id} empty attempt`).toBe('FAIL');
       expect(empty.reasons).toContain('No answer typed');
     }
+  });
+});
+
+describe('preset net WPM extraction', () => {
+  it('returns the exact exam Net WPM metric for AP High Court and RRB NTPC and nothing for SSC', () => {
+    const ap = evaluate({ presetId: 'ap-high-court', metrics: metrics(120), mistakeAnalysis: analysis([]) });
+    expect(presetResultNetWpm(ap)).toBe(2.4);
+    expect(presetResultNetWpm(ap)).toBe(Number(ap.metrics.find((item) => item.label === 'Net WPM')!.value));
+
+    const rrb = evaluate({ presetId: 'rrb-ntpc', metrics: metrics(1600), mistakeAnalysis: analysis([]) });
+    expect(presetResultNetWpm(rrb)).toBe(32);
+    expect(presetResultNetWpm(rrb)).toBe(Number(rrb.metrics.find((item) => item.label === 'Net WPM')!.value));
+
+    const ssc = evaluate({ presetId: 'ssc-cgl', metrics: metrics(2000), mistakeAnalysis: analysis([]) });
+    expect(presetResultNetWpm(ssc)).toBeUndefined();
+    expect(presetResultNetWpm(undefined)).toBeUndefined();
   });
 });

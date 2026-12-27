@@ -33,6 +33,13 @@ export type PresetResult = {
   disclaimer: string;
 };
 
+export function presetResultNetWpm(result?: Pick<PresetResult, 'metrics'> | null): number | undefined {
+  const metric = result?.metrics?.find((item) => item.label === 'Net WPM');
+  if (!metric || metric.value.trim() === '') return undefined;
+  const value = Number(metric.value);
+  return Number.isFinite(value) ? value : undefined;
+}
+
 export const EXAM_PRESET_DISCLAIMER =
   'Practice simulation — not an official exam portal. Rules and cutoffs can vary by year and region.';
 

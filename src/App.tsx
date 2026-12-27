@@ -144,7 +144,7 @@ export default function App() {
     scoringProfileRef.current = { ...profile }; sessionPoolRef.current = pool; editingActionsRef.current = { backspaceActions:0, deleteActions:0, invalidKeyActions:0 }; const run = minutes ? buildContinuousPassage(passage, pool) : { ...passage, text: keyboardFriendlyPracticeText(passage.text) };
     setSourcePassage(passage); setPreviewPassage(null); setSelected(run); setDuration(minutes); setAllowPause(policy.allowPause !== false); setAnswer(''); setTypingLedger(emptyTypingLedger); editRangeRef.current = null; setElapsed(0); setStartedAt(null); startedAtRef.current = null; pausedAtRef.current = null; setPaused(false); setResult(null); setActive(true); finalized.current = false;
     goPage(minutes ? 'Timed Tests' : 'Typing Practice');
-    requestAnimationFrame(() => { window.scrollTo(0, 0); typingRef.current?.focus(); });
+    requestAnimationFrame(() => { window.scrollTo(0, 0); typingRef.current?.focus({ preventScroll: true }); });
   }
   function restart() { if (sourcePassage) begin(sourcePassage, duration, scoringProfileRef.current, sessionPoolRef.current, { allowPause, hardCopy: hardCopyRef.current }); }
   function handleAnswer(next: string) {
@@ -245,7 +245,9 @@ function TypingScreen({ passage, answer, duration, elapsed, paused, hasStarted, 
   const currentPassageIndex = passage.passageBoundaries?.reduce((active, boundary, index) => typed.length >= boundary.start ? index : active, 0) ?? -1;
   const currentBoundary = currentPassageIndex >= 0 ? passage.passageBoundaries?.[currentPassageIndex] : undefined;
   useEffect(() => {
-    if (!paused) requestAnimationFrame(() => inputRef.current?.focus());
+    if (paused) return;
+    const frame = requestAnimationFrame(() => { inputRef.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    return () => cancelAnimationFrame(frame);
   }, [paused, inputRef]);
   const showNewlineRule = duration === 0 ? chars.includes('\n\n') : Boolean(passage.passageBoundaries?.some((boundary) => boundary.end > windowStart && boundary.start < windowStart + windowSize));
   const windowEnd = Math.min(chars.length, windowStart + windowSize);
