@@ -17,9 +17,10 @@ test('dashboard, practice correction, result history, and reload persistence', a
   await input.fill(text);
   await expect(page.getByRole('heading', { name: 'Good work. Keep going.' })).toBeVisible();
   await expect(page.getByText('Single passage completed')).toBeVisible();
-  await expect(page.locator('.result-grid').getByText('100.0%', { exact: true }).first()).toBeVisible();
-  await expect(page.locator('.result-grid')).toContainText('CORRECTED MISTAKES');
-  await expect(page.locator('.result-grid')).toContainText('1');
+  await expect(page.locator('.core-result-grid').getByText('100.0%', { exact: true }).first()).toBeVisible();
+  await page.locator('details.forensics-disclosure summary').click();
+  await expect(page.locator('.detailed-result-grid')).toContainText('CORRECTED MISTAKES');
+  await expect(page.locator('.detailed-result-grid')).toContainText('1');
   await page.getByRole('button', { name: 'Practice History' }).click();
   await expect(page.getByText('Clear Communication')).toBeVisible();
   await page.reload();
@@ -39,8 +40,9 @@ test('restart clears the edit ledger and an empty manual submission shows unavai
   await expect(page.locator('.metric-strip')).toContainText('ENTRY EVENTS0');
   await page.getByRole('button', { name: 'Finish session' }).click();
   await expect(page.getByText('Submitted manually')).toBeVisible();
-  await expect(page.locator('.result-grid')).toContainText('FINAL ANSWER ACCURACY');
-  await expect(page.locator('.result-grid')).toContainText('Unavailable');
+  await page.locator('details.forensics-disclosure summary').click();
+  await expect(page.locator('.detailed-result-grid')).toContainText('FINAL ANSWER ACCURACY');
+  await expect(page.locator('.detailed-result-grid')).toContainText('Unavailable');
 });
 
 test('filters passages, saves settings, and adapts to a narrow viewport', async ({ page }) => {
@@ -67,8 +69,9 @@ test('timed session offers pause, resume, and manual finish controls', async ({ 
   await page.getByLabel('Session length').selectOption('1');
   await expect(page.getByText(/The selected passage runs first, followed by unused passages in the same category and difficulty/)).toBeVisible();
   await page.getByRole('button', { name: /Begin timed practice/ }).click();
-  const combinedLength = await page.locator('.typing-panel-head').innerText();
-  expect(Number(combinedLength.match(/of ([\d]+)/)?.[1])).toBeGreaterThan(22_434);
+  const activeHeader = await page.locator('.typing-panel-head').innerText();
+  expect(activeHeader).toContain('Passage 1 of');
+  expect(activeHeader).toContain('first 2,000 characters');
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
   await input.pressSequentially('The');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled();

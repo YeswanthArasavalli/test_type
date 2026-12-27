@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { passages } from './passages';
 
 describe('built-in passage corpus quality', () => {
-  it('contains 350 passages with unique ids, titles, and texts', () => {
-    expect(passages).toHaveLength(350);
+  it('contains 1,000 passages with unique ids, titles, and texts', () => {
+    expect(passages).toHaveLength(1000);
     expect(new Set(passages.map((passage) => passage.id)).size).toBe(passages.length);
     expect(new Set(passages.map((passage) => passage.title)).size).toBe(passages.length);
     expect(new Set(passages.map((passage) => passage.text)).size).toBe(passages.length);
   });
 
   it('labels every built-in passage as original synthetic practice material', () => {
-    for (const passage of passages) expect(passage.provenance, passage.id).toBe('original synthetic practice material');
+    for (const passage of passages) expect(['original synthetic practice material', 'curated original synthetic practice material'], passage.id).toContain(passage.provenance);
   });
 
   it('keeps titles and texts free of placeholders, personal contact details, and runaway whitespace', () => {

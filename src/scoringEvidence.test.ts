@@ -64,10 +64,10 @@ describe('canonical scoring evidence', () => {
     expect(built.evidence.deletedCharacters).toBe(1);
   });
 
-  it('scores an incorrect first character against a full 350-passage reference without suffix punctuation evidence', () => {
+  it('scores an incorrect first character against the full-library reference without suffix punctuation evidence', () => {
     const run=buildContinuousPassage(passages[0]!);
     const reference=`${run.text}\n\n, standalone punctuation remains unattempted.`;
-    expect(run.passageIds).toHaveLength(350);
+    expect(run.passageIds).toHaveLength(passages.length);
     const fullLedger=reconcileTypingLedger(reference,'X',createTypingLedger(reference,'X'));
     const attemptedReference=reference[0]!;
     const shortLedger=reconcileTypingLedger(attemptedReference,'X',createTypingLedger(attemptedReference,'X'));

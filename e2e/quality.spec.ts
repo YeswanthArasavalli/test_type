@@ -10,8 +10,12 @@ test('the app is installable, self-hosts its fonts, and serves its PWA manifest'
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   const response = await request.get(href!);
   expect(response.ok()).toBe(true);
-  const manifest = await response.json() as { name: string; display: string; start_url: string; icons: Array<{ sizes: string; src: string }> };
-  expect(manifest.name).toContain('Typing Trainer');
+  const manifest = await response.json() as { name: string; short_name: string; display: string; start_url: string; icons: Array<{ sizes: string; src: string }> };
+  expect(manifest.name).toBe('TestType — Typing Exam Simulator');
+  expect(manifest.short_name).toBe('TestType');
+  await expect(page).toHaveTitle('TestType — Typing Exam Simulator');
+  await expect(page.locator('.brand')).toContainText('TestType');
+  await expect(page.locator('.brand')).toContainText('Typing Exam Simulator');
   expect(manifest.display).toBe('standalone');
   expect(manifest.start_url).toBe('/');
   expect(manifest.icons.some((icon) => icon.sizes === '192x192')).toBe(true);

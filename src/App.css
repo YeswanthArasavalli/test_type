@@ -43,3 +43,9 @@
 .nav-section-label{font:600 9px 'DM Mono',monospace;letter-spacing:1.15px;color:#5d646e;padding:9px 12px 3px;line-height:1.2}
 .nav-section-label:first-child{padding-top:0}
 @media(max-width:760px){.nav-section-label{display:none}}
+
+/* History typing source filter and library hard-copy badges */
+.history-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.history-filters label{display:flex;flex-direction:column;gap:4px;color:#5a6678;font-size:10px;font-weight:600}
+.hardcopy-session-note{margin:4px 0 0;color:#1f4f9a;font-size:11px;font-weight:600}
+.passage-tier-tag{display:inline-block;padding:1px 6px;border-radius:999px;background:#eef2f7;color:#536176;font-size:10px;font-weight:700}

@@ -1,7 +1,7 @@
 {
-  "name": "TYPE / AP — Typing Trainer",
-  "short_name": "Typing Trainer",
-  "description": "Local-first typing practice for speed, accuracy, and court-style examination preparation.",
+  "name": "TestType — Typing Exam Simulator",
+  "short_name": "TestType",
+  "description": "Practice under pressure. Improve with precision. Local-first typing exam simulator for speed, accuracy, and court-style examination preparation.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

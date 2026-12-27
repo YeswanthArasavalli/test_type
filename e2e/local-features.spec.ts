@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openExamRules } from './helpers';
 
 test('dashboard glossary and backup reminder guide local-only data', async ({ page }) => {
   await page.clock.install();
@@ -48,6 +49,7 @@ test('exam simulation saves, loads, persists, and deletes local profiles', async
   await page.goto('/');
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
   await expect(page.getByRole('heading', { name: 'Exam simulation' })).toBeVisible();
+  await openExamRules(page);
   const profiles = page.locator('.p2-profiles');
   await expect(profiles).toContainText('No saved profiles yet');
   await page.getByLabel('Duration').selectOption('10');
@@ -67,6 +69,7 @@ test('exam simulation saves, loads, persists, and deletes local profiles', async
 
   await page.reload();
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await expect(page.getByLabel('Duration')).toHaveValue('10');
   await expect(page.getByLabel('Load saved rules')).toHaveValue(/.+/u);
 

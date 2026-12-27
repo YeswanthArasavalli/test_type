@@ -12,7 +12,7 @@ test('ordinary practice is visibly unscored by default and saves that profile', 
   await page.getByRole('button', { name: /Begin practice/ }).click();
   await page.getByRole('textbox', { name: 'Type the passage here' }).fill('deliberate wrong text');
   await page.getByRole('button', { name: 'Finish session' }).click();
-  await expect(page.getByRole('heading', { name: 'Unscored practice' })).toBeVisible();
+  await expect(page.locator('.result-status-panel')).toContainText('No-penalty practice · not scored');
   await expect(page.locator('.p5-inline-result')).not.toContainText('/ 100');
   await openSection(page, 'Practice History');
   await expect(page.locator('.history-row')).toContainText('Unscored practice');
@@ -25,7 +25,7 @@ test('ordinary practice is visibly unscored by default and saves that profile', 
 test('timed practice exposes each built-in scoring profile and persists its selected deductions', async ({ page }) => {
   await page.goto('/'); await openSection(page, 'Timed Tests');
   await page.getByLabel('Session length').selectOption('1');
-  for (const [id, name] of [['standard','Standard'],['competitive','Competitive'],['extreme','Extreme'],['custom','Custom']] as const) {
+  for (const id of ['standard','competitive','extreme','custom'] as const) {
     await page.getByLabel('Scoring profile').selectOption(id);
     if (id === 'custom') {
       await page.getByLabel('typing Mistake Penalty').fill('1');
@@ -35,11 +35,11 @@ test('timed practice exposes each built-in scoring profile and persists its sele
     }
     await page.getByRole('button', { name: /Begin timed practice/ }).click();
     const input = page.getByRole('textbox', { name: 'Type the passage here' });
-    if (id === 'custom') { await input.pressSequentially('A cx'); await input.press('Backspace'); await input.pressSequentially('l'); }
-    else await input.fill('X');
+    if (id === 'custom') { await input.pressSequentially('A cx'); await input.press('Backspace'); await input.pressSequentially('lear mess'); }
+    else await input.fill('A clear mess');
     await page.getByRole('button', { name: 'Finish session' }).click();
-    await expect(page.getByRole('heading', { name: new RegExp(`Practice score · ${name}`) })).toBeVisible();
-    await expect(page.locator('.p5-inline-result')).toContainText('Penalty breakdown');
+    await expect(page.locator('.result-status-panel')).toContainText('Scored practice result');
+    await expect(page.locator('.p5-inline-result')).toContainText('penalty breakdown');
     if (id === 'custom') await expect(page.locator('.p5-inline-result')).toContainText('92.00 / 100');
     await openSection(page, 'Timed Tests');
   }
@@ -57,9 +57,9 @@ test('a real one-minute timer expiry saves errors, corrections, and the selected
   await page.getByLabel('Scoring profile').selectOption('standard');
   await page.getByRole('button', { name: /Begin timed practice/ }).click();
   const input = page.getByRole('textbox', { name: 'Type the passage here' });
-  await input.pressSequentially('X'); await input.press('Backspace'); await input.pressSequentially('Y');
+  await input.pressSequentially('A clear message respects the rex'); await input.press('Backspace'); await input.pressSequentially('a');
   await page.waitForTimeout(61_000);
-  await expect(page.getByRole('heading', { name: 'Practice score · Standard' })).toBeVisible();
+  await expect(page.locator('.result-status-panel')).toContainText('Scored practice result');
   await expect(page.getByText('Timer expired')).toBeVisible();
   await expect(page.locator('.p5-inline-result')).toContainText('Backspace actions: 1');
   await openSection(page, 'Practice History');
@@ -100,5 +100,5 @@ test('mobile result layout remains within the viewport', async ({ page }) => {
   await page.getByRole('button', { name: /Begin practice/ }).click();
   await page.getByRole('button', { name: 'Finish session' }).click();
   expect(await page.locator('body').evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Unscored practice' })).toBeVisible();
+  await expect(page.locator('.result-status-panel')).toContainText('No-penalty practice · not scored');
 });

@@ -1,1 +1,11 @@
 .p5-inline-result{margin:20px 0;padding:16px;background:#f8f9fc;border:1px solid #e6eaf0;border-radius:10px}.p5-inline-result h2{font-size:16px}.p5-inline-result h3{margin-top:16px;font-size:13px}.p5-inline-result table{width:100%;border-collapse:collapse;font-size:12px}.p5-inline-result th,.p5-inline-result td{padding:7px;border-bottom:1px solid #e4e9f0;text-align:left}.p5-inline-result p,.p5-inline-result li{font-size:12px;line-height:1.6}
+/* Result screen progressive disclosure (v1.2) */
+.result-wrap{display:block;min-height:0;padding:20px 20px 42px;box-sizing:border-box}
+.result-wrap .result-card{width:min(1080px,100%);margin:0 auto;text-align:left;padding:22px 26px;box-sizing:border-box}
+.result-wrap .result-check{width:36px;height:36px;margin:0 0 8px;font-size:15px}
+.result-wrap .result-card h1{font-size:27px;letter-spacing:-.9px;margin:6px 0 4px}
+.result-wrap .result-card>p{font-size:11px}
+.result-wrap .result-actions{justify-content:flex-start}
+.result-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.result-review-head h2{margin:0}
+@media(max-width:640px){.result-wrap{padding:14px 12px 30px}.result-wrap .result-card{padding:18px 14px}}

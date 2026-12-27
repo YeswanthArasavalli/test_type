@@ -4,3 +4,15 @@
 .p3-card label>input:not([type=checkbox]),.p3-card label>select,.p3-card label>textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.p3-data-grid>div{min-width:0}
 .p3-glossary-list{display:grid;gap:10px;margin:14px 0 0}.p3-glossary-list>div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px}.p3-glossary-list dt{font-weight:700;color:#183448}.p3-glossary-list dd{margin:0;color:#33475b;line-height:1.55}.p3-backup-reminder{border-color:#e4c98d;background:#fffaf0}
 @media(max-width:640px){.p3-glossary-list>div{grid-template-columns:1fr;gap:2px}}
+
+/* v1.2 backup entry and file picker */
+.settings-backup-entry{margin-bottom:14px}
+.settings-backup-entry h2{margin:0 0 4px;font:700 16px Manrope,sans-serif;color:#28374f}
+.settings-backup-entry p{margin:0;font-size:12px;line-height:1.55;color:#5a666f}
+.settings-backup-entry .settings-section{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.p3-backup-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.p3-backup-actions button{border:1px solid #cfdbe5;border-radius:6px;background:#fff;color:#29445f;padding:9px 13px;font-size:12px;font-weight:600;cursor:pointer}
+.p3-backup-actions button:first-child{background:#2d5d8a;border-color:#2d5d8a;color:#fff}
+.p3-backup-actions button:hover{filter:brightness(.97)}
+.p3-backup-actions button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.p3-sr-file{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;opacity:0!important}

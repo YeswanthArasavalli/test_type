@@ -11,6 +11,8 @@ export type ExamConfiguration = {
   includeMock: boolean; allowEarlySubmission: boolean; passageCompletion: 'finish' | 'continue-until-expiry';
   preset: 'guided' | 'blind' | 'printed' | 'custom'; feedback: FeedbackSettings; scoringProfile: ScoringProfile;
   interruptionEnabled: boolean; interruptionDurationSeconds: 15 | 30 | 45 | 60; interruptionTiming: 'fixed' | 'random'; interruptionCount: 1 | 2 | 3;
+  presetId?: 'ap-high-court' | 'ssc-cgl' | 'ssc-chsl' | 'rrb-ntpc';
+  categoryChoice?: 'UR' | 'Reserved';
 };
 export type ExamCompletionReason = 'timer-expired' | 'passage-complete' | 'word-limit' | 'early-submission' | 'interrupted';
 export type ExamInterval = { startSecond: number; endSecond: number; entryEvents: number; correctEvents: number; incorrectEvents: number; correctionEvents: number; errorEventsPerMinute: number; accuracy: number; grossWpm: number; netWpm: number };
@@ -93,7 +95,9 @@ export function remainingExamSeconds(startedAtMs: number, nowMs: number, duratio
 }
 export function examExpired(startedAtMs: number, nowMs: number, durationMinutes: number) { return nowMs - startedAtMs >= durationMinutes * 60_000; }
 
-export function buildExamIntervals(samples: Array<{ elapsedSeconds: number; ledger: TypingLedger; answerLength: number; correct: number }>, durationSeconds: number): ExamInterval[] {
+export type ExamIntervalSample = { elapsedSeconds: number; ledger: Pick<TypingLedger, 'entryEvents' | 'correctEntryEvents' | 'incorrectEntryEvents' | 'errorObservations'>; answerLength: number; correct: number };
+
+export function buildExamIntervals(samples: ExamIntervalSample[], durationSeconds: number): ExamInterval[] {
   if (durationSeconds <= 0 || samples.length === 0) return [];
   const ordered = [...samples].sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   const intervals: ExamInterval[] = [];
@@ -106,7 +110,7 @@ export function buildExamIntervals(samples: Array<{ elapsedSeconds: number; ledg
     const eventCount = last.ledger.entryEvents - (before?.ledger.entryEvents ?? 0);
     const correctEvents = last.ledger.correctEntryEvents - (before?.ledger.correctEntryEvents ?? 0);
     const incorrectEvents = last.ledger.incorrectEntryEvents - (before?.ledger.incorrectEntryEvents ?? 0);
-    const correctedCount = (ledger: TypingLedger | undefined) => (ledger?.errorObservations ?? []).reduce((sum, event) => sum + event.correctedEvents, 0);
+    const correctedCount = (ledger: ExamIntervalSample['ledger'] | undefined) => (ledger?.errorObservations ?? []).reduce((sum, event) => sum + event.correctedEvents, 0);
     const correctionEvents = correctedCount(last.ledger) - correctedCount(before?.ledger);
     const typed = Math.max(0, last.answerLength - (before?.answerLength ?? 0));
     const correct = Math.max(0, last.correct - (before?.correct ?? 0));

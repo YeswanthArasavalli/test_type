@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openExamRules } from './helpers';
 
 test('generic exam config, hidden passage, restrictions, result snapshot, and reload persistence', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await expect(page.getByRole('heading', { name: 'Exam simulation' })).toBeVisible();
-  await expect(page.getByText(/does not represent verified AP High Court rules/)).toBeVisible();
+  await expect(page.getByText('Practice simulation — not an official exam portal. Rules and cutoffs can vary by year and region.')).toBeVisible();
   await page.getByLabel('Duration').selectOption('15');
   await page.getByLabel('Target WPM').selectOption('60');
   await page.getByLabel(/Show only passages long enough/).check();
@@ -47,6 +49,7 @@ test('generic exam config, hidden passage, restrictions, result snapshot, and re
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/03-exam-result.png', fullPage: true });
   await page.reload();
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await expect(page.getByRole('heading', { name: 'Exam simulation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent saved sessions' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent saved sessions' }).locator('..')).toContainText('The Registry and the Missing Annexure');
@@ -55,6 +58,7 @@ test('generic exam config, hidden passage, restrictions, result snapshot, and re
   await page.getByRole('textbox', { name: 'Examination typing input' }).pressSequentially('Interrupted answer');
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 10000 });
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await expect(page.getByRole('heading', { name: 'Recent saved sessions' }).locator('..')).toContainText('interrupted');
   await page.getByRole('button', { name: 'Practice History' }).click();
   await page.getByLabel('Session type').selectOption('Examination');
@@ -96,11 +100,14 @@ test('final-answer accuracy stays consistent in filtered summary and daily analy
     const transaction = database.transaction('sessions', 'readwrite');
     transaction.objectStore('sessions').put({
       id: 'synthetic-final-accuracy-regression', passageId: 'custom-accuracy', passageTitle: 'Synthetic attachments prefix',
-      mode: 'Practice', completedAt: new Date().toISOString(), duration: 3, entryMetricsAvailable: true,
+      mode: 'Practice', completedAt: new Date().toISOString(), duration: 10, entryMetricsAvailable: true,
       grossWpm: 21.4, netWpm: 18.7, accuracy: 87.5, entered: 7, correct: 7, incorrect: 1,
       correctedMistakes: 0, remainingMistakes: 1, uncorrectedMistakes: 0, errorPercentage: 12.5,
-      wordsTyped: 1, completion: 50, activeSeconds: 3, entryEvents: 7, correctEntryEvents: 7,
+      wordsTyped: 1, completion: 50, activeSeconds: 10, entryEvents: 7, correctEntryEvents: 7,
       incorrectEntryEvents: 0, historicalAccuracy: 100,
+      scoringProfile: { id: 'standard', name: 'Standard' },
+      score: { performanceEligible: true, scoreAvailable: true, grossScore: 90, characterErrorDeduction: 0, wordErrorDeduction: 0, typingMistakeDeduction: 0, invalidKeyDeduction: 0, correctionDeduction: 0, backspaceDeduction: 0, deletedCharacterDeduction: 0, omittedWordDeduction: 0, extraWordDeduction: 0, totalDeductions: 0, finalScore: 90, maximumMarks: 100, scorePercentage: 90, formula: 'Synthetic fixture' },
+      provenance: { appVersion: 'v1.2', schemaVersion: 1, scoringRulesVersion: '2026.12.1', recordedAt: new Date().toISOString() },
     });
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
@@ -127,6 +134,7 @@ test('final-answer accuracy stays consistent in filtered summary and daily analy
 test('examination word cap reports the rejection without accepting extra input', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Maximum words').fill('2');
   await page.getByRole('button', { name: 'Start examination' }).click();
   const input=page.getByRole('textbox', { name: 'Examination typing input' });
@@ -150,6 +158,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await page.getByRole('button', { name: 'Submit attempt' }).click();
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Comparison with previous attempt' })).toHaveCount(0);
+  await page.locator('details.forensics-disclosure summary').click();
   const firstNet = await page.locator('.p2-results').first().locator('div').filter({hasText:'Net WPM'}).locator('strong').innerText();
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('corrected 0');
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/04-accuracy-weaknesses.png', fullPage: true });
@@ -159,6 +168,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await secondAnswer.fill(wrongAttempt);
   await secondAnswer.fill(reference);
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
+  await page.locator('details.forensics-disclosure summary').click();
   await expect(page.getByText('Comparison with previous attempt')).toBeVisible();
   await expect(page.locator('.p2-card:not(.p5-result)')).toContainText('percentage points');
   const netComparison = page.locator('.p2-compare-table').first().getByRole('row').filter({hasText:'Net WPM'});
@@ -182,10 +192,11 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
   await page.getByRole('button', { name:'Return' }).click(); await page.getByRole('button', { name:'Targeted Drills' }).click();
   await page.getByRole('button', { name:'Start drill' }).click(); await page.getByRole('textbox', { name:'Examination typing input' }).fill(drillText);
+  await page.locator('details.forensics-disclosure summary').click();
   await expect(page.getByText('Comparison with previous attempt')).toBeVisible();
   await page.getByRole('button', { name:'Return' }).click();
   await page.getByRole('button', { name: 'Endurance Training' }).click();
-  await page.getByLabel('Minutes').selectOption('5');
+  await page.getByRole('combobox', { name: 'Minutes' }).selectOption('5');
   await expect(page.getByRole('button', { name: 'Start endurance session' })).toBeVisible();
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/07-endurance-setup.png', fullPage: true });
   await page.getByRole('button', { name: 'Start endurance session' }).click();
@@ -231,6 +242,7 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
   expect(enduranceRecord!.intervals.slice(1).every((interval) => interval.entryEvents > 0)).toBe(true);
   await page.screenshot({ path: 'test-results/qa-evidence/phase2/08-endurance-results.png', fullPage: true });
   await page.getByRole('button', { name: 'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Passage mode').selectOption('printed');
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.p2-passage')).toBeVisible();
@@ -253,9 +265,9 @@ test('corrected weaknesses personalize drills, accuracy compares attempts, endur
 test('390-pixel viewport supports exam setup, accuracy, drills, endurance, results, and filtered history', async ({ page }) => {
   await page.clock.install(); await page.setViewportSize({ width:390, height:844 }); await page.goto('/');
   const mobileNav=async(name:string)=>{await page.getByRole('button',{name:'Menu'}).click();await page.getByRole('button',{name}).click();};
-  await mobileNav('Exam Simulation');
+  await mobileNav('Exam Simulation'); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('15'); await page.getByLabel('Target WPM').selectOption('60');
-  await page.getByLabel('Category').selectOption('Court Proceedings'); await page.getByLabel('Difficulty').selectOption('Expert');
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Court Proceedings'); await page.getByLabel('Difficulty').selectOption('Expert');
   await page.getByLabel('Length (standardized words)').selectOption('1000-1500');
   await page.getByLabel('Show only passages long enough').check();
   await expect(page.locator('.p2-select select option[value="p-75"]')).toContainText('Preservation of an Electronic Office Record');
@@ -266,7 +278,7 @@ test('390-pixel viewport supports exam setup, accuracy, drills, endurance, resul
   await page.screenshot({ path:'test-results/qa-evidence/phase2/11-mobile-result.png', fullPage:true });
   await mobileNav('Targeted Drills'); await page.getByRole('button', { name:'Start drill' }).click();
   await page.getByRole('button', { name:'Submit attempt' }).click(); await expect(page.getByRole('heading', { name:'Empty attempt' })).toBeVisible();
-  await mobileNav('Endurance Training'); await page.getByLabel('Minutes').selectOption('5');
+  await mobileNav('Endurance Training'); await page.getByRole('combobox', { name: 'Minutes' }).selectOption('5');
   await page.getByRole('button', { name:'Start endurance session' }).click();
   await page.getByRole('textbox', { name:'Examination typing input' }).fill('a');
   await page.getByRole('button', { name:'Pause' }).click();
@@ -278,7 +290,7 @@ test('390-pixel viewport supports exam setup, accuracy, drills, endurance, resul
 });
 
 test('enabled editing, word limit, and expiry boundary are enforced', async ({ page }) => {
-  await page.clock.install(); await page.goto('/'); await page.getByRole('button', { name:'Exam Simulation' }).click();
+  await page.clock.install(); await page.goto('/'); await page.getByRole('button', { name:'Exam Simulation' }).click(); await openExamRules(page);
   await page.getByLabel('Duration').selectOption('1'); await page.getByLabel('Maximum words').fill('1');
   for (const label of ['Backspace','Delete','Arrow navigation','Home / End','Text selection','Mouse caret','Clipboard','Ctrl / Meta shortcuts']) await page.getByLabel(label, { exact:true }).check();
   await page.getByRole('button', { name:'Start examination' }).click();

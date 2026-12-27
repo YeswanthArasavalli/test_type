@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { openExamRules } from './helpers';
 
 const evidenceDir='test-results/qa-evidence/phase4';
 test.beforeAll(async()=>{await mkdir(evidenceDir,{recursive:true});});
@@ -13,6 +14,7 @@ test('desktop breakpoints keep an Expert Group D examination and keyboard input 
     await page.screenshot({path:`${evidenceDir}/dashboard-${viewport.width}x${viewport.height}.png`,fullPage:true});
   }
   await page.locator('.sidebar nav').getByRole('button', { name:'Exam Simulation' }).click();
+  await openExamRules(page);
   await page.getByLabel('Duration').selectOption('15');
   await page.locator('.p2-select select').selectOption('p-80');
   await expect(page.locator('.p2-passage')).toContainText('district administration commissioned an inquiry');
