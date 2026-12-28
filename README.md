@@ -192,7 +192,7 @@ Candidates can open **Guide** in the top bar for an in-app walkthrough of the tw
 
 ## Security and project policies
 
-Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Release history is recorded in [CHANGELOG.md](CHANGELOG.md). The tracked `qa/` directory retains curated historical verification evidence; new automated runs write to git-ignored `test-results/` and `coverage/`.
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Release history is recorded in [CHANGELOG.md](CHANGELOG.md). The tracked `qa/` directory retains curated historical verification evidence; new automated runs write to git-ignored `test-results/` and `coverage/`.
 
 ## Known limitations
 
