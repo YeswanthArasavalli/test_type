@@ -121,7 +121,7 @@ Guidelines for passage contributions:
 
 ## Reporting issues
 
-Use the issue templates on GitHub. Include clear reproduction steps, expected behavior, and what you observed. For browser or keyboard issues, mention your browser version, operating system, whether a physical keyboard was used, and any assistive technology or zoom involved. Never include real examination papers, personal records, or API keys in a report. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md), and follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in all project spaces.
+Use the issue templates on GitHub. Include clear reproduction steps, expected behavior, and what you observed. For browser or keyboard issues, mention your browser version, operating system, whether a physical keyboard was used, and any assistive technology or zoom involved. Never include real examination papers, personal records, or API keys in a report. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Pull requests
 
