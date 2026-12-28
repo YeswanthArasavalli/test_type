@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 
-const base = (process.env.LIVE_URL || 'https://typing-trainer-blush.vercel.app').replace(/\/$/u, '');
+const base = (process.env.LIVE_URL || 'https://test-type-blush.vercel.app').replace(/\/$/u, '');
 const failures = [];
 let checks = 0;
 

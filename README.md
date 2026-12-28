@@ -118,7 +118,7 @@ $env:E2E_PREVIEW = '1'; npx playwright test e2e/security.spec.ts e2e/quality.spe
 
 In Git Bash use `E2E_PREVIEW=1 npx playwright test e2e/security.spec.ts e2e/quality.spec.ts`. The preview server applies the same headers as `vercel.json`, and `e2e/security.spec.ts` fails on console or CSP errors.
 
-`npm run verify:live` checks the deployed app at `https://typing-trainer-blush.vercel.app` (override with `LIVE_URL`) for security headers, manifest and icons, service worker, the AI endpoint response, self-hosted fonts, zero cross-origin requests or console errors, a saved practice session that survives reload, and desktop/mobile overflow. It uses Playwright Chromium, so install Chromium first.
+`npm run verify:live` checks the deployed app at `https://test-type-blush.vercel.app` (override with `LIVE_URL`) for security headers, manifest and icons, service worker, the AI endpoint response, self-hosted fonts, zero cross-origin requests or console errors, a saved practice session that survives reload, and desktop/mobile overflow. It uses Playwright Chromium, so install Chromium first.
 
 ## Metric definitions
 
@@ -164,7 +164,7 @@ npm run build
 npm run preview
 ```
 
-The production bundle is emitted to `dist`. A live deployment is available at [typing-trainer-blush.vercel.app](https://typing-trainer-blush.vercel.app/).
+The production bundle is emitted to `dist`. A live deployment is available at [test-type-blush.vercel.app](https://test-type-blush.vercel.app/).
 
 The core app is a static progressive web app and can be served from any static host. Optional AI passage generation additionally requires `api/generate.ts` to be deployed as a Vercel-compatible serverless function. Vercel project settings: project root `.`, framework Vite, install command `npm install`, build command `npm run build`, output directory `dist`, and the headers in `vercel.json`. Keep AI environment variables unset to preserve the disabled state. Never put provider credentials in `VITE_*` variables or client files. Each deployer should use their own credentials and access key.
 
@@ -203,7 +203,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Par
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, verification expectations, and passage contribution rules. The source repository is [GitHub: YeswanthArasavalli/typing_trainer](https://github.com/YeswanthArasavalli/typing_trainer).
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, verification expectations, and passage contribution rules. The source repository is [GitHub: YeswanthArasavalli/test_type](https://github.com/YeswanthArasavalli/test_type).
 
 ## License
 

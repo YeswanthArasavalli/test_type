@@ -87,7 +87,7 @@ The implementation-stage recommendation above is superseded by the independent l
 
 - **Repository:** `F:\Lappy\D Drive\Projects\Typing Trainer`
 - **Branch / HEAD:** `phase5h-scoring-integrity` / `5bb731043a632e3005bfe17ec9a9568a387313e6`
-- **Origin:** `https://github.com/YeswanthArasavalli/typing_trainer.git`; branch tracks `origin/main`.
+- **Origin:** `https://github.com/YeswanthArasavalli/test_type.git`; branch tracks `origin/main`.
 - **Working state at independent review:** expected Phase 5H changes were uncommitted. That review snapshot contained 12 source/test files (284 insertions, 41 deletions) plus this report and four captured preview screenshots. The later authorized correction and its fifth screenshot are recorded below.
 - **Documentation branch:** `docs/phase5-owner-closure` remained at `dba0c25e580572ac636d61668a7d693200202ff7`.
 - **Environment:** Windows PowerShell 5.1.26100.10248, Node v24.22.1, npm 11.19.1, Playwright 1.66.1, Vite 8.4.4, Chromium through Playwright.
@@ -179,7 +179,7 @@ The source, unit tests, and browser regression were the only application-related
 
 This supplementary pass preserved the initial working tree and ran the named local checks. It did **not** complete the requested candidate acceptance audit. Overall verdict: **INSUFFICIENT EVIDENCE**; no readiness score is assigned. This is not production acceptance.
 
-Initial Git baseline: branch `phase5h-scoring-integrity`, HEAD `5bb731043a632e3005bfe17ec9a9568a387313e6`, origin `https://github.com/YeswanthArasavalli/typing_trainer.git`. Existing uncommitted Phase 5H changes were present in 11 tracked source/test files, along with pre-existing untracked QA evidence and this closure report. No application files, tests, configuration, passage content, storage, or records were intentionally edited. The requested `qa/phase5h-supplementary-evidence/` folder was not populated because browser runs did not complete.
+Initial Git baseline: branch `phase5h-scoring-integrity`, HEAD `5bb731043a632e3005bfe17ec9a9568a387313e6`, origin `https://github.com/YeswanthArasavalli/test_type.git`. Existing uncommitted Phase 5H changes were present in 11 tracked source/test files, along with pre-existing untracked QA evidence and this closure report. No application files, tests, configuration, passage content, storage, or records were intentionally edited. The requested `qa/phase5h-supplementary-evidence/` folder was not populated because browser runs did not complete.
 
 Source inspection found IndexedDB database `ap-typing-trainer`, schema version 3, stores `sessions`, `exams`, `customPassages`, and `planCompletions`; settings key `ap-typing-settings-v1`; active exam key `typing-active-exam-v1`. This is not an executed migration or compatibility test. The existing inventory JSON reports 350 passages (50 Phase 1, 30 Phase 2, 270 Phase 5), but rendered inventory/filter coverage was not independently completed.
 
@@ -224,7 +224,7 @@ This section supersedes the prior supplementary audit's conclusion that the requ
 
 ### Baseline and execution
 
-Before testing, branch was `phase5h-scoring-integrity`, HEAD was `5bb731043a632e3005bfe17ec9a9568a387313e6`, and origin was `https://github.com/YeswanthArasavalli/typing_trainer.git`. Existing Phase 5H changes were preserved. Port 4173 was confirmed free before each Playwright suite. The suite config ran one worker and isolated contexts. The development suite fully exited before the build began; the preview suite fully exited before any other browser checks. No source, test, or configuration files were changed by this continuation.
+Before testing, branch was `phase5h-scoring-integrity`, HEAD was `5bb731043a632e3005bfe17ec9a9568a387313e6`, and origin was `https://github.com/YeswanthArasavalli/test_type.git`. Existing Phase 5H changes were preserved. Port 4173 was confirmed free before each Playwright suite. The suite config ran one worker and isolated contexts. The development suite fully exited before the build began; the preview suite fully exited before any other browser checks. No source, test, or configuration files were changed by this continuation.
 
 | Command | Exit | Result |
 |---|---:|---|

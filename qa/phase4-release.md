@@ -5,9 +5,9 @@ Project root: `F:\Lappy\D Drive\Projects\Typing Trainer`
 
 ## Identity and production correction (2026-12-21)
 
-The private GitHub repository is [`YeswanthArasavalli/typing_trainer`](https://github.com/YeswanthArasavalli/typing_trainer), default branch `main`. GitHub confirmed that `Typing-Trainer` was the former name of this same repository. The local `origin` now targets the renamed URL; `git ls-remote origin refs/heads/main` returned `9dd2e5e793220acb855a774458467db8600d11f9`.
+The private GitHub repository is [`YeswanthArasavalli/test_type`](https://github.com/YeswanthArasavalli/test_type), default branch `main`. GitHub confirmed that `Typing-Trainer` was the former name of this same repository. The local `origin` now targets the renamed URL; `git ls-remote origin refs/heads/main` returned `9dd2e5e793220acb855a774458467db8600d11f9`.
 
-The owner has confirmed the existing production URL `https://typing-trainer-blush.vercel.app/`. The production project was not created in the Vercel account scope inspected in this historical report. The currently connected Vercel account still exposes only an unrelated PrepOS project, so the owning account/team, Typing Trainer project and deployed commit remain unresolved. The historical project-creation denial below does not establish the current production project's identity. Do not create a replacement project.
+The owner has confirmed the existing production URL `https://test-type-blush.vercel.app/`. The production project was not created in the Vercel account scope inspected in this historical report. The currently connected Vercel account still exposes only an unrelated PrepOS project, so the owning account/team, Typing Trainer project and deployed commit remain unresolved. The historical project-creation denial below does not establish the current production project's identity. Do not create a replacement project.
 
 ## Release state
 
@@ -16,7 +16,7 @@ Historical state recorded on 2026-12-20: the initial release commit had been pus
 ## Repository and source review
 
 - Initial baseline: branch `main`, no prior commits, no remote. The worktree contained the project source and QA material as untracked files.
-- GitHub account: `YeswanthArasavalli`; repository: [`typing_trainer`](https://github.com/YeswanthArasavalli/typing_trainer) (formerly `Typing-Trainer`); visibility: private; default branch: `main`.
+- GitHub account: `YeswanthArasavalli`; repository: [`test_type`](https://github.com/YeswanthArasavalli/test_type) (formerly `Typing-Trainer`); visibility: private; default branch: `main`.
 - Historical Vercel check: authenticated account `yeswantharasavalli`, with the Hobby plan reported; the requested `typing-trainer` project was not visible before that project-creation attempt.
 - 101 files are in the initial commit. Application source, API route, passage content, tests, lockfile, configuration, candidate guide, QA reports, and linked screenshot evidence are included. The 31 QA screenshots total approximately 4.28 MB and are referenced by the accepted reports. Two unused starter SVGs under `src/assets` were excluded and remain local.
 - `.env.example` contains placeholders only. `dist`, `node_modules`, Playwright output, and environment files other than `.env.example` are ignored. No real environment file was present.
@@ -45,7 +45,7 @@ Historical state recorded on 2026-12-20: the initial release commit had been pus
 ## Vercel and production checks
 
 - Requested project: `typing-trainer` under the authenticated owner's Hobby account.
-- Historical attempted Git-connected project creation for `YeswanthArasavalli/typing_trainer` (then named `Typing-Trainer`); Vercel returned HTTP 403 and advised not to retry unchanged.
+- Historical attempted Git-connected project creation for `YeswanthArasavalli/test_type` (then named `Typing-Trainer`); Vercel returned HTTP 403 and advised not to retry unchanged.
 - CLI fallback check: no Vercel CLI command or local CLI auth file was available.
 - Vercel project identifier: none; project was not created.
 - Deployment identifier, deployed commit SHA, build status, and timestamp: not identified in that Vercel check. The owner has since supplied the existing production URL, but the connected account cannot identify its owner or deployment.

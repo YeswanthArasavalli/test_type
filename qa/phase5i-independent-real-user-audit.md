@@ -33,7 +33,7 @@ Coverage is deliberately bounded. Timed expiry, recovery, endurance, accuracy in
 | Desktop viewport | 1440 × 1000 |
 | Mobile viewport | 390 × 844, mobile emulation and touch enabled |
 | Application version/build identity | No commit/build identifier exposed in the UI. Local source HEAD is known; runtime UI does not prove the deployed artifact was built from it. |
-| Production | `https://typing-trainer-blush.vercel.app/` returned HTTP 200. Fresh-context title and empty dashboard matched local. No production records were created. Exact production source commit/deployment metadata could not be established. |
+| Production | `https://test-type-blush.vercel.app/` returned HTTP 200. Fresh-context title and empty dashboard matched local. No production records were created. Exact production source commit/deployment metadata could not be established. |
 
 **Isolation evidence:** Two new Chromium contexts began with empty Local Storage and the same origin database declaration (`ap-typing-trainer`, version 3). A synthetic passage was saved through the UI in context A; its `customPassages` store count became 1 while context B remained 0, and B’s visible search did not show the sentinel. The initial database exposed `customPassages`, `exams`, `planCompletions`, and `sessions`. No genuine candidate profile or data was used.
 

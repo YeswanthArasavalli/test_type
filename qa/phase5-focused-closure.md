@@ -3,7 +3,7 @@
 Date: 2026-12-21  
 Branch: `phase5-competitive-enhancements`  
 Base commit: `9dd2e5e793220acb855a774458467db8600d11f9`  
-Repository: [`YeswanthArasavalli/typing_trainer`](https://github.com/YeswanthArasavalli/typing_trainer) (private; renamed from `Typing-Trainer`)
+Repository: [`YeswanthArasavalli/test_type`](https://github.com/YeswanthArasavalli/test_type) (private; renamed from `Typing-Trainer`)
 
 ## Verdict
 
@@ -112,7 +112,7 @@ Evidence is under `qa/phase5-evidence/`, `qa/phase2-evidence/`, `qa/phase3-evide
 - Repeated formal phrases and sentence skeletons remain detectable despite lower estimated similarity and more varied paragraph structures. Selected excerpts were reviewed; no full human line edit was performed. The passages are synthetic, and their difficulty grades are not a certified editorial assessment.
 - Key-action metrics are inferred from browser input events and can differ with keyboard repeat, assistive technology, or paste/selection input.
 - Scoring profiles are practice configurations only; no official examination formula is claimed.
-- The owner supplied production URL `https://typing-trainer-blush.vercel.app/`; the owning Vercel account and project are not verified.
+- The owner supplied production URL `https://test-type-blush.vercel.app/`; the owning Vercel account and project are not verified.
 - Currently deployed commit is not verified.
 - Production storage compatibility is not verified.
 

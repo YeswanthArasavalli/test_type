@@ -9,7 +9,7 @@
 
 The Phase 5G corrections for the independently observed scoring, printed-reference, history-detail, endurance-duration, and navigation-encoding defects are implemented and locally verified. The candidate is ready for focused independent production reacceptance after its normal release authorization and production checks. This report does not claim production verification or acceptance.
 
-The independent report identified the production deployment as `9dpsRL24o87rK24G41z77ZkkEqP8`, Ready/Production, at `https://typing-trainer-blush.vercel.app/`, sourced from the merge commit above. Phase 5G has not been deployed; production behavior therefore remains the external auditor's responsibility.
+The independent report identified the production deployment as `9dpsRL24o87rK24G41z77ZkkEqP8`, Ready/Production, at `https://test-type-blush.vercel.app/`, sourced from the merge commit above. Phase 5G has not been deployed; production behavior therefore remains the external auditor's responsibility.
 
 ## Corrections
 
@@ -46,7 +46,7 @@ Corrupted navigation glyphs were replaced by valid Unicode symbols. A 90-second 
 - The 350 passage library and scoring profile definitions were not edited.
 - All browser testing used isolated synthetic contexts. No candidate browser profile, production storage, actual candidate records, or backups were opened, changed, removed, or reclassified.
 - No credentials or personal candidate data were added to the diff.
-- Git remote is `https://github.com/YeswanthArasavalli/typing_trainer.git`; `origin/main` and the local branch base both resolved to `d423f4549a6a2bb8e1ba18720c67fcf915558251` at verification.
+- Git remote is `https://github.com/YeswanthArasavalli/test_type.git`; `origin/main` and the local branch base both resolved to `d423f4549a6a2bb8e1ba18720c67fcf915558251` at verification.
 
 ## Verification
 

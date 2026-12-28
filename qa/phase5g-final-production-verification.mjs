@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const baseURL = 'https://typing-trainer-blush.vercel.app/';
+const baseURL = 'https://test-type-blush.vercel.app/';
 const outputDir = path.resolve('qa/evidence/phase5g-final-production');
 await mkdir(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true });

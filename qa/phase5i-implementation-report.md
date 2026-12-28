@@ -7,7 +7,7 @@
 ### Repository identity
 
 - Repository directory: `F:\Lappy\D Drive\Projects\Typing Trainer`
-- Verified remote: `https://github.com/YeswanthArasavalli/typing_trainer.git`
+- Verified remote: `https://github.com/YeswanthArasavalli/test_type.git`
 - Starting branch: `phase5h-scoring-integrity`
 - Starting HEAD: `b845c64c97d2ddddead4c38d47bb2c2669a78295`
 - Expected Phase 5H baseline: `b845c64c97d2ddddead4c38d47bb2c2669a78295` — exact match.

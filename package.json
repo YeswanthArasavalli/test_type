@@ -10,9 +10,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/YeswanthArasavalli/typing_trainer.git"
+    "url": "https://github.com/YeswanthArasavalli/test_type.git"
   },
-  "homepage": "https://typing-trainer-blush.vercel.app/",
+  "homepage": "https://test-type-blush.vercel.app/",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

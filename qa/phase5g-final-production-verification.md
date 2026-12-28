@@ -1,7 +1,7 @@
 # Phase 5G Final Production Verification
 
 **Date:** 21 December 2026
-**Production URL:** https://typing-trainer-blush.vercel.app/
+**Production URL:** https://test-type-blush.vercel.app/
 **Browser:** Playwright Chromium 161.0.8219.4
 **New verification:** A16, A17, A18 passed in isolated contexts
 **Owner decision:** Phase 5 accepted and closed at 9/10 readiness; Phase 6 remains unauthorized
@@ -15,7 +15,7 @@ The previously independent acceptance report remains the evidence source for A01
 ## Production identity
 
 - The live production URL returned HTTP 200 from a Vercel server during each gate.
-- A fresh `git ls-remote` check confirmed repository `YeswanthArasavalli/typing_trainer` main at `9cfaf425a12ec3c08c3e27292ac7298325c4acf4`, matching the expected source in the preceding acceptance report.
+- A fresh `git ls-remote` check confirmed repository `YeswanthArasavalli/test_type` main at `9cfaf425a12ec3c08c3e27292ac7298325c4acf4`, matching the expected source in the preceding acceptance report.
 - The prior independent report identified deployment `E7jMJdTShdi7F7rUXHKzRE29rVsE`, Ready, and reported that its deployed source tree matched the approved candidate.
 - The connected Vercel API returned 404 for both the supplied deployment ID and production alias, and its deployment listing returned no records. Therefore this run could not freshly confirm that the same deployment ID is still assigned to the production alias. No newer deployment was observed through that connector. The previous identity is carried forward, with this access limitation recorded.
 - The application exposes no runtime commit hash. This remains a metadata limitation; observed production behavior in A16–A18 is consistent with the accepted Phase 5G candidate.

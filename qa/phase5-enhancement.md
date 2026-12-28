@@ -3,13 +3,13 @@
 Date: 2026-12-20  
 Branch: `phase5-competitive-enhancements`  
 Baseline commit: `9dd2e5e793220acb855a774458467db8600d11f9`  
-Repository: [`YeswanthArasavalli/typing_trainer`](https://github.com/YeswanthArasavalli/typing_trainer) (private; renamed from `Typing-Trainer`)
+Repository: [`YeswanthArasavalli/test_type`](https://github.com/YeswanthArasavalli/test_type) (private; renamed from `Typing-Trainer`)
 
 ## Baseline and release boundary
 
 The local checkout is on the authorized feature branch and starts from the owner-verified baseline commit. Implementation and verification used local builds and isolated synthetic browser records. Candidate browser data was not accessed or changed. No changes were pushed, no Vercel project was created, no deployment was made, no live AI was enabled, and no expenditure was incurred.
 
-The owner waived production verification as a prerequisite for local implementation. It remains a prerequisite for release. The supplied production URL is `https://typing-trainer-blush.vercel.app/`; the connected Vercel account exposes only an unrelated PrepOS project, so ownership and deployment identity remain unresolved. Production storage compatibility also remains unverified:
+The owner waived production verification as a prerequisite for local implementation. It remains a prerequisite for release. The supplied production URL is `https://test-type-blush.vercel.app/`; the connected Vercel account exposes only an unrelated PrepOS project, so ownership and deployment identity remain unresolved. Production storage compatibility also remains unverified:
 
 - Owning Vercel account and project.
 - Currently deployed commit.
@@ -82,4 +82,4 @@ Implementation changes cover `src/App.tsx`, `src/Phase2.tsx`, `src/Phase3.tsx`, 
 
 ## Release readiness
 
-The local implementation and automated regression candidate are ready for owner review. The owner supplied the existing production URL `https://typing-trainer-blush.vercel.app/`; production release is **blocked** until the owning Vercel account/project, deployed commit, and production storage compatibility are verified. The connected Vercel account exposes only an unrelated PrepOS project. The new passage copy also needs human editorial review for naturalness and examination suitability. No production release has been attempted.
+The local implementation and automated regression candidate are ready for owner review. The owner supplied the existing production URL `https://test-type-blush.vercel.app/`; production release is **blocked** until the owning Vercel account/project, deployed commit, and production storage compatibility are verified. The connected Vercel account exposes only an unrelated PrepOS project. The new passage copy also needs human editorial review for naturalness and examination suitability. No production release has been attempted.
