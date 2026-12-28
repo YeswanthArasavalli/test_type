@@ -122,6 +122,52 @@ describe('deterministic mistake alignment', () => {
     expect(result.characters.filter((x) => x.type === 'missing')).toHaveLength(1);
     expect(result.characters.filter((x) => x.type === 'substitution')).toHaveLength(0);
   });
+  it('reports joined words as isolated missing-space and spacing errors without cascading diffs', () => {
+    const result = analyzeMistakes('A clear message respects the purpose first,', 'Aclear message respectsthe purposefirst,');
+    expect(result.characters).toHaveLength(3);
+    expect(result.characters.every((x) => /\s/u.test(x.expected) && x.typed === '')).toBe(true);
+    expect(result.words).toHaveLength(3);
+    expect(result.words.every((x) => x.type === 'spacing')).toBe(true);
+    expect(result.words.map((x) => [x.expected, x.typed])).toEqual([
+      ['A clear', 'Aclear'],
+      ['respects the', 'respectsthe'],
+      ['purpose first,', 'purposefirst,'],
+    ]);
+    expect(result.omittedWords).toBe(0);
+    expect(result.extraWords).toBe(0);
+  });
+  it('reports a single joined word as one missing space rather than a wrong word plus missing word', () => {
+    const result = analyzeMistakes('A clear message', 'Aclear message');
+    expect(result.characters).toEqual([
+      expect.objectContaining({ expected: ' ', typed: '', type: 'missing' }),
+    ]);
+    expect(result.words).toEqual([
+      expect.objectContaining({ expected: 'A clear', typed: 'Aclear', type: 'spacing' }),
+    ]);
+    expect(result.omittedWords).toBe(0);
+    expect(result.extraWords).toBe(0);
+  });
+  it('reports omitted and repeated words as single word errors without character explosions', () => {
+    const omitted = analyzeMistakes('A clear message', 'A message');
+    expect(omitted.characters).toHaveLength(0);
+    expect(omitted.words).toEqual([expect.objectContaining({ expected: 'clear', type: 'missing' })]);
+    expect(omitted.omittedWords).toBe(1);
+    const repeated = analyzeMistakes('A clear message', 'A clear clear message');
+    expect(repeated.characters).toHaveLength(0);
+    expect(repeated.words).toEqual([expect.objectContaining({ typed: 'clear', type: 'extra' })]);
+    expect(repeated.extraWords).toBe(1);
+  });
+  it('reports a split word as one extra-space and spacing error', () => {
+    const result = analyzeMistakes('A clear message', 'A cl ear message');
+    expect(result.characters).toEqual([
+      expect.objectContaining({ expected: '', typed: ' ', type: 'extra' }),
+    ]);
+    expect(result.words).toEqual([
+      expect.objectContaining({ expected: 'clear', typed: 'cl ear', type: 'spacing' }),
+    ]);
+    expect(result.omittedWords).toBe(0);
+    expect(result.extraWords).toBe(0);
+  });
   it('terminates when a submitted answer is much shorter than its passage', () => {
     const result = analyzeMistakes(('verified court record and official order. ').repeat(50), 'abcde');
     expect(result.attemptedCharacters).toBe(5);

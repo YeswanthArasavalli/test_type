@@ -109,7 +109,7 @@ const SCENARIOS: Scenario[] = [
     target: REFERENCE,
     typed: 'Aclear message respects the record.',
     entered: 35, correct: 35, incorrect: 1, accuracy: 97.2, grossWpm: 7, netWpm: 6.8,
-    characterTypes: ['missing'], wordTypes: [],
+    characterTypes: ['missing'], wordTypes: ['spacing'],
     full: 0, half: 1, standardScore: 99.5,
     apErrors: '1', apNetWpm: '36.0', sscFull: '0', sscHalf: '1', sscTotal: '0.5', rrbTotal: '0.5',
   },
@@ -144,31 +144,31 @@ const SCENARIOS: Scenario[] = [
     name: 'skipped word',
     target: REFERENCE,
     typed: 'A message respects the record.',
-    entered: 30, correct: 30, incorrect: 6, accuracy: 83.3, grossWpm: 6, netWpm: 5,
-    characterTypes: ['missing', 'missing', 'missing', 'missing', 'missing', 'missing'], wordTypes: ['missing'],
+    entered: 30, correct: 30, incorrect: 1, accuracy: 96.8, grossWpm: 6, netWpm: 5.8,
+    characterTypes: [], wordTypes: ['missing'],
     omittedWords: 1,
-    full: 1, half: 0, standardScore: 97,
-    apErrors: '6', apNetWpm: '35.9', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
+    full: 1, half: 0, standardScore: 99.5,
+    apErrors: '1', apNetWpm: '36.0', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
   },
   {
     name: 'extra word',
     target: REFERENCE,
     typed: 'A clear clear message respects the record.',
-    entered: 42, correct: 36, incorrect: 6, accuracy: 85.7, grossWpm: 8.4, netWpm: 7.2,
-    characterTypes: ['extra', 'extra', 'extra', 'extra', 'extra', 'space'], wordTypes: ['extra'],
+    entered: 42, correct: 41, incorrect: 1, accuracy: 97.6, grossWpm: 8.4, netWpm: 8.2,
+    characterTypes: [], wordTypes: ['extra'],
     extraWords: 1,
-    full: 1, half: 0, standardScore: 97,
-    apErrors: '7', apNetWpm: '35.9', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
+    full: 1, half: 0, standardScore: 99.5,
+    apErrors: '1', apNetWpm: '36.0', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
   },
   {
     name: 'repeated word',
     target: REFERENCE,
     typed: 'A clear clear message respects the record.',
-    entered: 42, correct: 36, incorrect: 6, accuracy: 85.7, grossWpm: 8.4, netWpm: 7.2,
-    characterTypes: ['extra', 'extra', 'extra', 'extra', 'extra', 'space'], wordTypes: ['extra'],
+    entered: 42, correct: 41, incorrect: 1, accuracy: 97.6, grossWpm: 8.4, netWpm: 8.2,
+    characterTypes: [], wordTypes: ['extra'],
     extraWords: 1,
-    full: 1, half: 0, standardScore: 97,
-    apErrors: '7', apNetWpm: '35.9', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
+    full: 1, half: 0, standardScore: 99.5,
+    apErrors: '1', apNetWpm: '36.0', sscFull: '1', sscHalf: '0', sscTotal: '1', rrbTotal: '1',
   },
   {
     name: 'substituted character',
@@ -276,15 +276,13 @@ describe('final scoring audit for isolated typing errors', () => {
     expect(skipped.analysis.words).toEqual([
       expect.objectContaining({ type: 'missing', expected: 'clear', typed: '' }),
     ]);
-    expect(skipped.analysis.characters).toHaveLength(6);
-    expect(skipped.analysis.characters.every((item) => item.expectedIndex < 8)).toBe(true);
+    expect(skipped.analysis.characters).toHaveLength(0);
 
     const extra = audit(REFERENCE, 'A clear clear message respects the record.');
     expect(extra.analysis.words).toEqual([
       expect.objectContaining({ type: 'extra', expected: '', typed: 'clear' }),
     ]);
-    expect(extra.analysis.characters).toHaveLength(6);
-    expect(extra.analysis.characters.every((item) => item.expectedIndex < 8)).toBe(true);
+    expect(extra.analysis.characters).toHaveLength(0);
   });
 
   it('keeps Mistake Review rows isolated to the actual errors', () => {
@@ -292,7 +290,7 @@ describe('final scoring audit for isolated typing errors', () => {
     const skippedHtml = renderToStaticMarkup(
       <MistakeReviewSection analysis={skipped.analysis} correct={skipped.metrics.correct} incorrect={skipped.metrics.incorrect} accuracy={skipped.metrics.accuracy} />,
     );
-    expect(skippedHtml.split('<span class="mistake-type">Missing character</span>').length - 1).toBe(6);
+    expect(skippedHtml.split('<span class="mistake-type">Missing character</span>').length - 1).toBe(0);
     expect(skippedHtml.split('<span class="mistake-type">Missing word</span>').length - 1).toBe(1);
     expect(skippedHtml).not.toContain('Wrong word');
     expect(skippedHtml).not.toContain('Wrong character');
@@ -326,11 +324,11 @@ describe('final scoring audit for isolated typing errors', () => {
     };
     const practice = recalculateSession(sessionBase);
     const timed = recalculateSession({ ...sessionBase, mode: 'Timed test' });
-    expect(practice.score?.finalScore).toBe(97);
-    expect(timed.score?.finalScore).toBe(97);
+    expect(practice.score?.finalScore).toBe(99.5);
+    expect(timed.score?.finalScore).toBe(99.5);
     for (const record of [practice, timed]) {
       expect(record.mistakeAnalysis?.words.map((item) => item.type)).toEqual(['missing']);
-      expect(record.mistakeAnalysis?.characters).toHaveLength(6);
+      expect(record.mistakeAnalysis?.characters).toHaveLength(0);
       expect(record.mistakeAnalysis?.omittedWords).toBe(1);
       expect(record.mistakeAnalysis?.extraWords).toBe(0);
     }
@@ -355,16 +353,16 @@ describe('final scoring audit for isolated typing errors', () => {
     });
     const accuracy = recalculateExam(examBase('accuracy', genericExamConfiguration));
     const endurance = recalculateExam(examBase('endurance', genericExamConfiguration));
-    expect(accuracy.score?.finalScore).toBe(97);
-    expect(endurance.score?.finalScore).toBe(97);
+    expect(accuracy.score?.finalScore).toBe(99.5);
+    expect(endurance.score?.finalScore).toBe(99.5);
     for (const record of [accuracy, endurance]) {
       expect(record.mistakeAnalysis?.words.map((item) => item.type)).toEqual(['missing']);
-      expect(record.mistakeAnalysis?.characters).toHaveLength(6);
+      expect(record.mistakeAnalysis?.characters).toHaveLength(0);
       expect(record.mistakeAnalysis?.omittedWords).toBe(1);
       expect(record.mistakeAnalysis?.extraWords).toBe(0);
       expect(record.presetResult).toBeUndefined();
     }
-    expect(analysis.characters).toHaveLength(6);
+    expect(analysis.characters).toHaveLength(0);
   });
 
   it('recalculates every exam preset from isolated mistakes without cascading later words', () => {
@@ -395,16 +393,16 @@ describe('final scoring audit for isolated typing errors', () => {
       if (preset.id === 'rrb-ntpc') {
         // RRB repeats the passage, so the untipped second copy is reported as omitted, never as substitutions.
         expect(record.mistakeAnalysis?.omittedWords).toBe(7);
-        expect(record.mistakeAnalysis?.characters.length).toBeGreaterThanOrEqual(6);
+        expect(record.mistakeAnalysis?.characters).toHaveLength(0);
         expect(record.mistakeAnalysis?.words.some((item) => item.type === 'missing' && item.expected === 'clear')).toBe(true);
         const rrbTotal = record.presetResult?.metrics.find((item) => item.label === 'Total mistakes (full + half ÷ 2)')?.value;
         expect(Number(rrbTotal)).toBeLessThanOrEqual(7);
       } else {
-        expect(record.mistakeAnalysis?.characters).toHaveLength(6);
+        expect(record.mistakeAnalysis?.characters).toHaveLength(0);
         expect(record.mistakeAnalysis?.omittedWords).toBe(1);
       }
       if (preset.id === 'ap-high-court') {
-        expect(record.presetResult?.metrics.find((item) => item.label === 'Errors (incl. split words)')?.value).toBe('6');
+        expect(record.presetResult?.metrics.find((item) => item.label === 'Errors (incl. split words)')?.value).toBe('1');
       } else if (preset.id === 'rrb-ntpc') {
         expect(record.presetResult?.metrics.find((item) => item.label === 'Total mistakes (full + half ÷ 2)')?.value).toBeDefined();
       } else {

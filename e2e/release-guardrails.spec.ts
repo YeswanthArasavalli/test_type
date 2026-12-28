@@ -165,6 +165,39 @@ test('exam result NET WPM card matches the preset verdict calculation for AP Hig
   }
 });
 
+test('exam result core ERRORS matches the preset total and hides generic practice scoring on FAIL', async ({ page }) => {
+  const presets = [
+    { shortTitle: 'AP High Court', errorLabel: 'Errors (incl. split words)' },
+    { shortTitle: 'SSC CGL DEST', errorLabel: 'Total mistakes' },
+    { shortTitle: 'SSC CHSL', errorLabel: 'Total mistakes' },
+    { shortTitle: 'RRB NTPC', errorLabel: 'Total mistakes (full + half ÷ 2)' },
+  ];
+  for (const preset of presets) {
+    await page.goto('/');
+    await openPage(page, 'Exam Simulation');
+    await page.getByRole('button', { name: `Start ${preset.shortTitle} simulation` }).click();
+    const input = page.getByRole('textbox', { name: 'Examination typing input' });
+    await expect(input).toBeVisible();
+    await input.pressSequentially('Thedistrict');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByRole('heading', { name: 'Session results' })).toBeVisible();
+
+    const card = page.locator('.p2-result-card');
+    await expect(card.locator('.preset-verdict strong'), `${preset.shortTitle} short attempt should FAIL`).toHaveText('FAIL');
+    const coreErrors = card.locator('.core-result-grid > div').filter({ hasText: 'ERRORS' }).locator('strong');
+    await card.locator('details.forensics-disclosure summary').click();
+    const presetErrors = card.locator('.preset-metrics > div').filter({ hasText: preset.errorLabel }).locator('strong').first();
+    expect(await coreErrors.innerText(), `${preset.shortTitle} core ERRORS should equal preset ${preset.errorLabel}`).toBe(await presetErrors.innerText());
+
+    const forensics = card.locator('.forensics-body');
+    await expect(forensics.locator('.p2-results:not(.preset-metrics)')).toHaveCount(0);
+    await expect(forensics).not.toContainText('Gross score');
+    await expect(forensics).not.toContainText('Final score');
+    await expect(forensics).not.toContainText(/100(?:\.00)?\s*\/\s*100/);
+    await expect(forensics).not.toContainText(/Target speed\s*Met/i);
+  }
+});
+
 test('exam result keeps core outcomes, PASS/FAIL, and mistake review above the fold with forensics collapsed', async ({ page }) => {
   await page.goto('/');
   await openPage(page, 'Exam Simulation');

@@ -20,12 +20,13 @@ function effectiveReference(presetId: ExamPresetId | null, reference: string): s
 function recomputeScore(reference: string, answer: string, profile: ScoringProfile, record: { editing?: { invalidKeyActions?: number; backspaceActions?: number; deletedCharacters?: number }; correctedMistakes?: number; backspaceActions?: number; deletedCharacters?: number; activeSeconds?: number }, timedContinuous: boolean) {
   const analysis = analyzeMistakes(reference, answer);
   const corrected = Math.max(0, record.correctedMistakes ?? 0);
+  const finalAlignedErrors = analysis.characters.length + analysis.omittedWords + analysis.extraWords;
   const evidence: ScoreEvidence = {
     attemptedCharacters: [...answer].length,
     referenceCharacters: timedContinuous ? timedAttemptReferenceCharacters([...reference].length, record.activeSeconds ?? 0) : [...reference].length,
-    incorrectCharacterErrors: analysis.characters.length,
+    incorrectCharacterErrors: finalAlignedErrors,
     incorrectWordErrors: analysis.words.filter((item) => item.type === 'substitution' || item.type === 'transposition' || item.type === 'capitalization').length,
-    incorrectEntryEvents: corrected + analysis.characters.length,
+    incorrectEntryEvents: corrected + finalAlignedErrors,
     invalidInputEvents: 0,
     invalidKeyActions: record.editing?.invalidKeyActions ?? 0,
     correctedMistakes: corrected,

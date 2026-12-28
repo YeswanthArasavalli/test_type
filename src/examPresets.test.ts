@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MistakeAnalysis, WordDifference } from './errorAnalysis';
+import { analyzeMistakes, type MistakeAnalysis, type WordDifference } from './errorAnalysis';
 import {
   EXAM_PRESET_DISCLAIMER,
   EXAM_PRESETS,
@@ -12,6 +12,7 @@ import {
   isExamPresetId,
   normalizePresetText,
   presetIdFromConfiguration,
+  presetResultErrorCount,
   presetResultNetWpm,
   type ExamPresetId,
   type PresetScoreInput,
@@ -188,6 +189,37 @@ describe('exam preset scoring', () => {
     expect(countFullAndHalfMistakes(analysis([], 3))).toEqual({ full: 3, half: 0 });
   });
 
+  it('treats joined, split, omitted, and repeated words as one mistake without double counting', () => {
+    const joined = analyzeMistakes('A clear message', 'Aclear message');
+    const split = analyzeMistakes('A clear message', 'A cl ear message');
+    const omitted = analyzeMistakes('A clear message', 'A message');
+    const repeated = analyzeMistakes('A clear message', 'A clear clear message');
+    expect(countFullAndHalfMistakes(joined)).toEqual({ full: 0, half: 1 });
+    expect(countFullAndHalfMistakes(split)).toEqual({ full: 0, half: 1 });
+    expect(countFullAndHalfMistakes(omitted)).toEqual({ full: 1, half: 0 });
+    expect(countFullAndHalfMistakes(repeated)).toEqual({ full: 1, half: 0 });
+
+    const phrase = 'A clear message respects the purpose first,';
+    const answer = 'Aclear message respectsthe purposefirst,';
+    const apPhrase = evaluate({
+      presetId: 'ap-high-court',
+      metrics: metrics([...answer].length),
+      durationMinutes: 10,
+      mistakeAnalysis: analyzeMistakes(phrase, answer),
+    });
+    expect(apPhrase.metrics).toContainEqual({ label: 'Errors (incl. split words)', value: '3' });
+
+    for (const [reference, typed] of [['A clear message', 'Aclear message'], ['A clear message', 'A cl ear message'], ['A clear message', 'A message'], ['A clear message', 'A clear clear message']]) {
+      const partial = evaluate({
+        presetId: 'ap-high-court',
+        metrics: metrics([...typed!].length),
+        durationMinutes: 10,
+        mistakeAnalysis: analyzeMistakes(reference!, typed!),
+      });
+      expect(partial.metrics).toContainEqual({ label: 'Errors (incl. split words)', value: '1' });
+    }
+  });
+
   it('evaluates AP High Court net WPM, error deduction, and separate split words', () => {
     const pass = evaluate({ presetId: 'ap-high-court', metrics: metrics(1800), durationMinutes: 10 });
     expect(pass).toMatchObject({ status: 'PASS', passed: true, reasons: [], presetId: 'ap-high-court' });
@@ -316,5 +348,21 @@ describe('preset net WPM extraction', () => {
     const ssc = evaluate({ presetId: 'ssc-cgl', metrics: metrics(2000), mistakeAnalysis: analysis([]) });
     expect(presetResultNetWpm(ssc)).toBeUndefined();
     expect(presetResultNetWpm(undefined)).toBeUndefined();
+  });
+
+  it('extracts the exact preset error total used by the result card', () => {
+    const joined = analyzeMistakes('A clear message', 'Aclear message');
+    const ap = evaluate({ presetId: 'ap-high-court', metrics: metrics(120), mistakeAnalysis: joined });
+    const cgl = evaluate({ presetId: 'ssc-cgl', metrics: metrics(2000), mistakeAnalysis: joined });
+    const chsl = evaluate({ presetId: 'ssc-chsl', metrics: metrics(1750), mistakeAnalysis: joined });
+    const rrb = evaluate({ presetId: 'rrb-ntpc', metrics: metrics(1600), mistakeAnalysis: joined });
+    expect(presetResultErrorCount(ap)).toBe(1);
+    expect(presetResultErrorCount(cgl)).toBe(0.5);
+    expect(presetResultErrorCount(chsl)).toBe(0.5);
+    expect(presetResultErrorCount(rrb)).toBe(0.5);
+    expect(presetResultErrorCount({ presetId: 'ssc-cgl', metrics: [{ label: 'Total mistakes', value: '12.5' }] })).toBe(12.5);
+    expect(presetResultErrorCount({ presetId: 'ssc-cgl', metrics: [{ label: 'Total mistakes', value: 'not-a-number' }] })).toBeUndefined();
+    expect(presetResultErrorCount({ presetId: 'rrb-ntpc', metrics: [] })).toBeUndefined();
+    expect(presetResultErrorCount(undefined)).toBeUndefined();
   });
 });

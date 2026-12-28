@@ -53,7 +53,7 @@ describe('Phase 5F alignment-aware event scoring', () => {
     const analysis = analyzeMistakes(expected, 'The on 12 May, received too records.');
     expect(analysis.omittedWords).toBe(1);
     expect(analysis.characters.filter((x)=>x.type==='substitution')).toHaveLength(1);
-    expect(analysis.characters.filter((x)=>x.type==='missing')).toHaveLength(7);
+    expect(analysis.characters.filter((x)=>x.type==='missing')).toHaveLength(0);
   });
 
   it('does not erase a real corrected error or count an offset as correction', () => {
@@ -167,20 +167,20 @@ describe('Phase 5F alignment-aware event scoring', () => {
     const multiTyped=multiExpected.replace('record entry','record entry extra').replace('verified case','case');
     const multiple=analyzeMistakes(multiExpected,multiTyped);
     expect(omitted).toMatchObject({omittedWords:1,extraWords:0});
-    expect(omitted.characters.filter((x)=>x.type==='missing')).toHaveLength(7);
+    expect(omitted.characters.filter((x)=>x.type==='missing')).toHaveLength(0);
     expect(extra).toMatchObject({omittedWords:0,extraWords:1});
-    expect(extra.characters.filter((x)=>x.type==='extra')).toHaveLength(5);
-    expect(extra.characters.filter((x)=>x.type==='space')).toHaveLength(1);
+    expect(extra.characters.filter((x)=>x.type==='extra')).toHaveLength(0);
+    expect(extra.characters.filter((x)=>x.type==='space')).toHaveLength(0);
     expect(repeated).toMatchObject({omittedWords:0,extraWords:1});
-    expect(repeated.characters.filter((x)=>x.type==='extra')).toHaveLength(4);
-    expect(repeated.characters.filter((x)=>x.type==='space')).toHaveLength(1);
+    expect(repeated.characters.filter((x)=>x.type==='extra')).toHaveLength(0);
+    expect(repeated.characters.filter((x)=>x.type==='space')).toHaveLength(0);
     expect(transposed.characters.filter((x)=>x.type==='transposition')).toHaveLength(2);
     expect(multiline.characters).toHaveLength(0);
     expect(suffix.omittedWords).toBe(0);
     expect(suffix.characters).toHaveLength(1);
     expect(suffix.characters[0]).toMatchObject({expected:'o',typed:'X',type:'substitution',expectedIndex:9});
     expect(multiple).toMatchObject({omittedWords:1,extraWords:1});
-    expect(multiple.characters).toHaveLength(15);
+    expect(multiple.characters).toHaveLength(0);
   });
 
   it('reconciles final character differences with accuracy while keeping event history separate', () => {
@@ -194,7 +194,7 @@ describe('Phase 5F alignment-aware event scoring', () => {
     for (const [name, expected, typed] of fixtures) {
       const analysis = analyzeMistakes(expected, typed);
       const metrics = calculateMetrics(expected, typed, 60, undefined, true);
-      expect(analysis.characters.length, name).toBe(metrics.incorrect);
+      expect(analysis.characters.length + analysis.omittedWords + analysis.extraWords, name).toBe(metrics.incorrect);
       expect(analysis.attemptedCharacters).toBe([...typed].length);
       expect(analysis.unattemptedCharacters).toBeGreaterThanOrEqual(0);
       expect(analysis.words.every((x) => x.type !== 'incomplete'), name).toBe(true);
@@ -204,8 +204,9 @@ describe('Phase 5F alignment-aware event scoring', () => {
     expect(aligned.words.map((x)=>[x.expected,x.typed])).toEqual([['check','checj'],['attachments.','attacje.']]);
     const insertedAnalysis=analyzeMistakes('one file signed.','one extra file signed.');
     const insertedMetrics=calculateMetrics('one file signed.','one extra file signed.',60,undefined,true);
-    expect(insertedAnalysis.characters.some((x)=>x.type==='space'&&x.typed===' ')).toBe(true);
-    expect(insertedMetrics).toMatchObject({ entered:22, correct:16, incorrect:6, accuracy:72.7 });
+    expect(insertedAnalysis.characters).toHaveLength(0);
+    expect(insertedAnalysis.words).toEqual([expect.objectContaining({ type: 'extra', typed: 'extra' })]);
+    expect(insertedMetrics).toMatchObject({ entered:22, correct:21, incorrect:1, accuracy:95.5 });
     const eventLedger = applyAnswerEdit('', 'A cx', 'A cl', emptyTypingLedger);
     const corrected = applyAnswerEdit('A cx', 'A c', 'A cl', eventLedger);
     const finalLedger = applyAnswerEdit('A c', 'A cl', 'A cl', corrected);

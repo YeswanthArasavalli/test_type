@@ -38,8 +38,8 @@ describe('typing comparison', () => {
     let ledger = createTypingLedger('abcde', 'abxde');
     ledger = applyAnswerEdit('abxde', 'abe', 'abcde', ledger); // remove two characters, including the wrong x
     const result = calculateMetrics('abcde', 'abe', 60, ledger);
-    expect(result.incorrectEntryEvents).toBe(1); expect(result.uncorrectedMistakes).toBe(0);
-    expect(result.correctedMistakes).toBe(1); expect(result.incorrect).toBe(1);
+    expect(result.incorrectEntryEvents).toBe(1); expect(result.uncorrectedMistakes).toBe(1);
+    expect(result.correctedMistakes).toBe(0); expect(result.incorrect).toBe(1);
   });
   it('does not record a deleted correct character as a mistake event', () => {
     const ledger = applyAnswerEdit('ab', 'a', 'ab', createTypingLedger('ab', 'ab'));
@@ -60,7 +60,7 @@ describe('typing comparison', () => {
     expect(calculateMetrics('abc', 'axb', 10, ledger).incorrect).toBe(2);
     ledger = applyAnswerEdit('axb', 'abb', 'abc', ledger);
     const result = calculateMetrics('abc', 'abb', 10, ledger);
-    expect(result.correctedMistakes).toBe(1); expect(result.uncorrectedMistakes).toBe(0);
+    expect(result.correctedMistakes).toBe(0); expect(result.uncorrectedMistakes).toBe(1);
     expect(result.incorrect).toBe(1); expect(result.incorrectEntryEvents).toBe(1);
   });
   it('uses the edit selection to preserve the correct mistake when repeated letters are deleted', () => {
@@ -144,6 +144,45 @@ describe('typing comparison', () => {
     expect(result.grossWpm).toBeCloseTo(1.2); expect(result.correct).toBe(5); expect(result.incorrect).toBe(1);
     expect(result.accuracy).toBeCloseTo(83.3); expect(result.errorPercentage).toBeCloseTo(16.7); expect(result.wordsTyped).toBe(1);
     expect(calculateMetrics('abc', 'xxx', 10).netWpm).toBe(0);
+  });
+  it('keeps joined-word spacing errors isolated and reconciles final mistakes with the ledger', () => {
+    const target = 'A clear message respects the purpose first,';
+    const answer = 'Aclear message respectsthe purposefirst,';
+    const ledger = createTypingLedger(target, answer);
+    const result = calculateMetrics(target, answer, 60, ledger, true);
+    expect(result.incorrect).toBe(3);
+    expect(result.remainingMistakes).toBe(3);
+    expect(result.uncorrectedMistakes).toBe(3);
+    expect(result.uncorrectedMistakes).toBeGreaterThan(0);
+    expect(result.historicalAccuracy).toBeLessThan(100);
+    expect(result.correctedMistakes + result.uncorrectedMistakes).toBe(result.incorrectEntryEvents);
+    expect(result.entryEvents).toBe(result.correctEntryEvents + result.incorrectEntryEvents);
+  });
+  it('never reports zero uncorrected mistakes or perfect historical accuracy while final errors exist', () => {
+    const ledger = createTypingLedger('A clear', 'Aclear');
+    const result = calculateMetrics('A clear', 'Aclear', 60, ledger, true);
+    expect(result.incorrect).toBe(1);
+    expect(result.remainingMistakes).toBe(1);
+    expect(result.uncorrectedMistakes).toBe(1);
+    expect(result.historicalAccuracy).toBeLessThan(100);
+    expect(result.correctedMistakes).toBe(0);
+    expect(result.incorrectEntryEvents).toBe(1);
+    expect(result.entryEvents).toBe(result.correctEntryEvents + result.incorrectEntryEvents);
+  });
+  it('counts omitted and repeated words as one final error rather than character explosions', () => {
+    const omittedAnswer = 'A message';
+    const omittedLedger = createTypingLedger('A clear message', omittedAnswer);
+    const omitted = calculateMetrics('A clear message', omittedAnswer, 60, omittedLedger, true);
+    expect(omitted.incorrect).toBe(1);
+    expect(omitted.uncorrectedMistakes).toBe(1);
+    expect(omitted.correctedMistakes + omitted.uncorrectedMistakes).toBe(omitted.incorrectEntryEvents);
+    expect(omitted.historicalAccuracy).toBeLessThan(100);
+    const repeatedAnswer = 'A clear clear message';
+    const repeatedLedger = createTypingLedger('A clear message', repeatedAnswer);
+    const repeated = calculateMetrics('A clear message', repeatedAnswer, 60, repeatedLedger, true);
+    expect(repeated.incorrect).toBe(1);
+    expect(repeated.uncorrectedMistakes).toBe(1);
+    expect(repeated.correctedMistakes + repeated.uncorrectedMistakes).toBe(repeated.incorrectEntryEvents);
   });
   it('handles zero-input and zero-duration safely without counting untyped target characters', () => {
     const result = calculateMetrics('a long passage', '', 0);

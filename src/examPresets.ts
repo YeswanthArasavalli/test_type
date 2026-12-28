@@ -40,6 +40,21 @@ export function presetResultNetWpm(result?: Pick<PresetResult, 'metrics'> | null
   return Number.isFinite(value) ? value : undefined;
 }
 
+const presetErrorMetricLabels: Record<ExamPresetId, string> = {
+  'ap-high-court': 'Errors (incl. split words)',
+  'ssc-cgl': 'Total mistakes',
+  'ssc-chsl': 'Total mistakes',
+  'rrb-ntpc': 'Total mistakes (full + half ÷ 2)',
+};
+
+export function presetResultErrorCount(result?: Pick<PresetResult, 'presetId' | 'metrics'> | null): number | undefined {
+  if (!result?.metrics) return undefined;
+  const metric = result.metrics.find((item) => item.label === presetErrorMetricLabels[result.presetId]);
+  if (!metric || metric.value.trim() === '') return undefined;
+  const value = Number(metric.value.replace(/,/g, ''));
+  return Number.isFinite(value) ? value : undefined;
+}
+
 export const EXAM_PRESET_DISCLAIMER =
   'Practice simulation — not an official exam portal. Rules and cutoffs can vary by year and region.';
 
@@ -311,8 +326,9 @@ export function countFullAndHalfMistakes(analysis: MistakeAnalysis): FullHalf {
   // mistakes, without charging the separator or token punctuation that
   // belongs to an omitted or inserted word.
   const structuralWordOps = analysis.words.filter((item) => item.type === 'missing' || item.type === 'extra');
+  const spacingWordOps = analysis.words.filter((item) => item.type === 'spacing').length;
   let whitespaceErrors = analysis.characters.filter(isWhitespaceDifference).length;
-  whitespaceErrors = Math.max(0, whitespaceErrors - structuralWordOps.length);
+  whitespaceErrors = Math.max(0, whitespaceErrors - structuralWordOps.length - spacingWordOps);
   let punctuationErrors = analysis.characters.filter(isPunctuationDifference).length;
   for (const item of structuralWordOps) punctuationErrors -= punctuationCount(item.type === 'missing' ? item.expected : item.typed);
   half += whitespaceErrors + Math.max(0, punctuationErrors);
@@ -333,7 +349,14 @@ export function evaluateExamPreset(input: PresetScoreInput): PresetResult {
   if (input.presetId === 'ap-high-court') {
     const entered = Math.max(0, Math.floor(input.metrics.entered || [...input.answer].length));
     const wordsTyped = entered / 5;
-    const separateSpaces = analysis.extraWords + analysis.words.filter((item) => item.type === 'spacing').length;
+    const omittedWords = Math.max(analysis.omittedWords, analysis.words.filter((item) => item.type === 'missing').length);
+    const extraWords = Math.max(analysis.extraWords, analysis.words.filter((item) => item.type === 'extra').length);
+    const spacingWords = analysis.words.filter((item) => item.type === 'spacing').length;
+    const spacingCharacters = analysis.characters.filter(isWhitespaceDifference).length;
+    // Joined/split word groups already carry a spacing word error and the
+    // matching whitespace character diff; count the pair once rather than as
+    // two independent errors. Omitted/extra words are one word-level error.
+    const separateSpaces = extraWords + omittedWords + Math.max(0, spacingWords - spacingCharacters);
     const errors = analysis.characters.length + separateSpaces;
     const grossWpm = wordsTyped / minutes;
     const netWpm = Math.max(0, (wordsTyped - errors / 5) / minutes);

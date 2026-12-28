@@ -126,6 +126,18 @@ describe('legacy recalculation', () => {
     expect(() => recalculateExam(legacyExam({ passageTextSnapshot: undefined }))).toThrow(/does not have enough saved inputs/i);
   });
 
+  it('recalculates omitted and repeated words as one word-level error instead of character explosions', () => {
+    const reference = 'A clear message';
+    for (const answer of ['A message', 'A clear clear message']) {
+      const session = legacySession({ passageTextSnapshot: reference, answer, correctedMistakes: 0 });
+      const recalculated = recalculateSession(session);
+      expect(recalculated.mistakeAnalysis?.characters).toHaveLength(0);
+      expect(recalculated.mistakeAnalysis?.omittedWords).toBe(answer === 'A message' ? 1 : 0);
+      expect(recalculated.mistakeAnalysis?.extraWords).toBe(answer === 'A message' ? 0 : 1);
+      expect(recalculated.score?.finalScore).toBe(99.5);
+    }
+  });
+
   it('can recompute a preset exam whose profile lives in the configuration snapshot', () => {
     const config = buildPresetConfiguration('ap-high-court');
     const exam = legacyExam({ configuration: config, scoringProfile: undefined, passageTextSnapshot: reference, answer });

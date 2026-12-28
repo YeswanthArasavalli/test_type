@@ -14,7 +14,9 @@ describe('canonical scoring evidence', () => {
     const metrics = calculateMetrics(reference, answer, 4, ledger, true);
     const built = buildScoringEvidence(reference, answer, ledger, { ...actions, correctedMistakes:metrics.correctedMistakes });
     expect(ledger).toMatchObject({ entryEvents:7, correctEntryEvents:7, incorrectEntryEvents:0 });
-    expect(metrics.historicalAccuracy).toBe(100);
+    expect(metrics.historicalAccuracy).toBe(87.5);
+    expect(metrics.uncorrectedMistakes).toBe(1);
+    expect(metrics.entryEvents).toBe(metrics.correctEntryEvents + metrics.incorrectEntryEvents);
     expect(metrics.accuracy).toBe(87.5);
     expect(built.mistakeAnalysis.characters).toHaveLength(1);
     expect(built.mistakeAnalysis.incompleteWords).toContainEqual(expect.objectContaining({expected:'attachments.',typed:'attache',type:'incomplete'}));
@@ -76,6 +78,18 @@ describe('canonical scoring evidence', () => {
     expect(full.mistakeAnalysis.characters).toHaveLength(1);
     expect(full.mistakeAnalysis.words).toEqual(short.mistakeAnalysis.words);
     expect(scorePractice(full.evidence,standardProfile)).toEqual(scorePractice(short.evidence,standardProfile));
+  });
+
+  it('counts omitted and repeated words as one final word error in scoring evidence', () => {
+    const reference = 'A clear message';
+    for (const answer of ['A message', 'A clear clear message']) {
+      const ledger = reconcileTypingLedger(reference, answer, createTypingLedger(reference, answer));
+      const built = buildScoringEvidence(reference, answer, ledger, actions);
+      expect(built.mistakeAnalysis.characters).toHaveLength(0);
+      expect(built.evidence.incorrectCharacterErrors).toBe(1);
+      expect(built.evidence.incorrectEntryEvents).toBe(1);
+      expect(scorePractice(built.evidence, standardProfile).finalScore).toBe(99.5);
+    }
   });
 
   it('measures timed continuous completion against the starting passage and scales eligibility to active time', () => {

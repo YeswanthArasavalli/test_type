@@ -24,7 +24,9 @@ export function timedAttemptReferenceCharacters(referenceCharacters: number, act
 export function buildScoringEvidence(reference: string, answer: string, ledger: TypingLedger, actions: ScoringSessionActions, options: ScoringEvidenceOptions = {}): { evidence: ScoreEvidence; mistakeAnalysis: MistakeAnalysis } {
   const mistakeAnalysis = analyzeMistakes(reference, answer);
   const correctedHistoricalErrors = (ledger.events ?? []).filter((event) => event.incorrect && !event.active).length;
-  const finalAlignedCharacterErrors = mistakeAnalysis.characters.length;
+  // Omitted and repeated words are final word-level errors, not dozens of
+  // per-character differences, so include them in the final error count.
+  const finalAlignedCharacterErrors = mistakeAnalysis.characters.length + mistakeAnalysis.omittedWords + mistakeAnalysis.extraWords;
   const invalidInputEvents = countInvalidInputEvents(ledger.errorObservations ?? []);
   const evidence: ScoreEvidence = {
     attemptedCharacters: [...answer].length,

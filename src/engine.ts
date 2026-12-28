@@ -67,7 +67,7 @@ export function compareAnswer(target: string, answer: string, optimal=false) {
   return { typed, expected, correct, incorrect, position, complete: typed.length === expected.length && correct === expected.length };
 }
 
-function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[]) {
+function classifyCurrent(target: string, answer: string, ids: number[], events: TypingEvent[], finalAlignment = false) {
   const { window, operations } = alignAttemptFast(target, answer);
   const mapping: Array<{ expected: string; incorrect: boolean; invalid: boolean; provisional:boolean; expectedIndex?:number }> = Array.from({ length: [...answer].length }, () => ({ expected: '', incorrect: true, invalid: false, provisional:false }));
   for (const op of operations) {
@@ -83,7 +83,7 @@ function classifyCurrent(target: string, answer: string, ids: number[], events: 
       // The first alignment and a tail classification are provisional. Once an
       // event is anchored, it is immutable historical evidence; later cursor
       // shifts cannot turn correct entries into false mistakes.
-      const mayReconcile=!event.observed || Boolean(event.provisional);
+      const mayReconcile=finalAlignment || !event.observed || Boolean(event.provisional);
       if(mayReconcile)Object.assign(event,{expected:current.expected,entered:[...answer][i]??'',incorrect:current.incorrect,invalid:current.invalid && !/\s/u.test([...answer][i]??''),provisional:current.provisional,observed:true,active:true,expectedIndex:current.expectedIndex});
       else event.active=true;
     }
@@ -93,7 +93,7 @@ function classifyCurrent(target: string, answer: string, ids: number[], events: 
 
 export function reconcileTypingLedger(target:string, answer:string, ledger:TypingLedger):TypingLedger {
   const events=(ledger.events??[]).map((event)=>({...event})); const ids=[...(ledger.currentEventIds??[])];
-  const marks=classifyCurrent(target,answer,ids,events); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
+  const marks=classifyCurrent(target,answer,ids,events,true); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
   for(const item of errors){const key=`${item.expected}\u0000${item.entered}`;const row=grouped.get(key)??{expected:item.expected,entered:item.entered,category:entryCategory(item.expected),incorrectEvents:0,correctedEvents:0,remaining:0};row.incorrectEvents++;if(item.active)row.remaining++;else row.correctedEvents++;grouped.set(key,row);}
   return {...ledger,events,unresolvedErrors:marks,entryEvents:events.length,incorrectEntryEvents:errors.length,correctEntryEvents:events.length-errors.length,errorObservations:[...grouped.values()]};
 }
@@ -196,8 +196,10 @@ export function calculateMetrics(target: string, answer: string, seconds: number
   let correct:number, incorrect:number, missing:number, attemptedReference:number;
   if (optimal) {
     const finalAnalysis=analyzeMistakes(target,answer);
-    missing=finalAnalysis.characters.filter((x)=>x.type==='missing').length;
-    incorrect=finalAnalysis.characters.length;
+    const omittedWords=finalAnalysis.omittedWords;
+    const extraWords=finalAnalysis.extraWords;
+    missing=finalAnalysis.characters.filter((x)=>x.type==='missing').length+omittedWords;
+    incorrect=finalAnalysis.characters.length+omittedWords+extraWords;
     correct=Math.max(0,entered+missing-incorrect);
     attemptedReference=Math.max(0,[...target].length-finalAnalysis.unattemptedCharacters);
   } else {
@@ -208,14 +210,34 @@ export function calculateMetrics(target: string, answer: string, seconds: number
   }
   const grossWpm = minutes > 0 ? Math.round((ledger.entryEvents / 5 / minutes) * 10) / 10 : 0;
   const accuracy = entered + missing ? Math.round((correct / (entered + missing)) * 1000) / 10 : 0;
-  const historicalAccuracy = ledger.entryEvents ? Math.round((ledger.correctEntryEvents / ledger.entryEvents) * 1000) / 10 : 0;
-  const uncorrectedMistakes = ledger.unresolvedErrors.filter(Boolean).length;
+  // Final answer errors are the source of truth for uncorrected mistakes. A
+  // word-level error can span several physical entry events (for example an
+  // extra word), so cap active incorrect entry events at the final error count
+  // instead of turning the extra characters into phantom corrected mistakes.
+  const uncorrectedMistakes = incorrect;
+  let incorrectEntryEvents: number;
+  if (ledger.events && ledger.currentEventIds) {
+    const eventsById = new Map(ledger.events.map((event) => [event.id, event]));
+    const activeCurrentIncorrect = ledger.currentEventIds.slice(0, entered).filter((id) => {
+      const event = eventsById.get(id);
+      return Boolean(event?.incorrect && event.active);
+    }).length;
+    const historicalIncorrect = Math.max(0, ledger.incorrectEntryEvents - activeCurrentIncorrect);
+    incorrectEntryEvents = Math.max(uncorrectedMistakes, historicalIncorrect + Math.min(activeCurrentIncorrect, uncorrectedMistakes));
+  } else {
+    incorrectEntryEvents = Math.max(ledger.incorrectEntryEvents, uncorrectedMistakes);
+  }
+  const groupedActiveIncorrect = Math.max(0, ledger.incorrectEntryEvents - incorrectEntryEvents);
+  const correctEntryEvents = ledger.correctEntryEvents + groupedActiveIncorrect;
+  const entryEvents = correctEntryEvents + incorrectEntryEvents;
+  const correctedMistakes = incorrectEntryEvents - uncorrectedMistakes;
+  const historicalAccuracy = entryEvents ? Math.round((correctEntryEvents / entryEvents) * 1000) / 10 : 0;
   const netWpm = Math.max(0, Math.round((grossWpm * accuracy / 100) * 10) / 10);
   return {
     grossWpm, netWpm, accuracy, entered, correct, incorrect,
-    entryEvents: ledger.entryEvents, correctEntryEvents: ledger.correctEntryEvents,
-    incorrectEntryEvents: ledger.incorrectEntryEvents, historicalAccuracy,
-    correctedMistakes: ledger.incorrectEntryEvents - uncorrectedMistakes, uncorrectedMistakes,
+    entryEvents, correctEntryEvents,
+    incorrectEntryEvents, historicalAccuracy,
+    correctedMistakes, uncorrectedMistakes,
     remainingMistakes: incorrect,
     errorPercentage: entered + missing ? Math.round(incorrect / (entered + missing) * 1000) / 10 : 0,
     wordsTyped: Math.floor(entered / 5), completion: completionReferenceLength && completionReferenceLength > 0 ? Math.min(100, Math.round(attemptedReference / completionReferenceLength * 100)) : target.length ? Math.min(100, Math.round(attemptedReference / target.length * 100)) : 100,

@@ -52,7 +52,7 @@ test('skipped space moves the cursor to the next expected character and reports 
 
   await expect(page.locator('.result-card')).toBeVisible();
   expect(await coreErrorCount(page)).toBe('1');
-  expect(await page.locator('.p5-inline-result .mistake-type').allTextContents()).toEqual(['Missing character']);
+  expect(await page.locator('.p5-inline-result .mistake-type').allTextContents()).toEqual(['Missing character', 'Spacing differs']);
 });
 
 test('skipped word keeps all later correct words green and reports only isolated missing errors', async ({ page }) => {
@@ -67,17 +67,9 @@ test('skipped word keeps all later correct words green and reports only isolated
   await page.getByRole('button', { name: 'Finish session' }).click();
 
   await expect(page.locator('.result-card')).toBeVisible();
-  expect(await coreErrorCount(page)).toBe('6');
+  expect(await coreErrorCount(page)).toBe('1');
   const labels = await page.locator('.p5-inline-result .mistake-type').allTextContents();
-  expect(labels).toEqual([
-    'Missing character',
-    'Missing character',
-    'Missing character',
-    'Missing character',
-    'Missing character',
-    'Missing character',
-    'Missing word',
-  ]);
+  expect(labels).toEqual(['Missing word']);
   await expect(page.locator('.p5-inline-result')).not.toContainText('Wrong word');
   await expect(page.locator('.p5-inline-result')).not.toContainText('Wrong character');
   await expect(page.locator('.p5-inline-result')).not.toContainText('Extra word');
