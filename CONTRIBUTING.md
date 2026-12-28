@@ -1,3 +1,4 @@
+
 # Contributing to TestType — Typing Exam Simulator
 
 Thanks for helping improve a free, local-first typing practice tool for candidates. Contributions of code, tests, documentation, and original practice passages are welcome.
@@ -17,6 +18,7 @@ Requires Node.js 22 or newer and npm.
 npm install
 npx playwright install chromium
 npm run dev
+
 ```
 
 The app is built with React 19, TypeScript, Vite, and Tailwind CSS. Unit tests use Vitest; end-to-end tests use Playwright. Install `firefox` as well (`npx playwright install firefox`) only if you want to run the production-preview Firefox smoke suite.
@@ -31,6 +33,7 @@ npm run typecheck
 npm test
 npm run test:coverage
 npm run build
+
 ```
 
 `npm run test:coverage` writes a V8 report to git-ignored `coverage/` and enforces baseline thresholds. The unit suite covers pure logic; Playwright covers React screens, so keep both layers green rather than moving screen behavior into unit tests only.
@@ -39,13 +42,15 @@ For changes that affect user flows, run the fast browser suite and relevant spec
 
 ```powershell
 npm run test:e2e:fast
-npx playwright test e2e/usability-polish.spec.ts
+npx playwright test e2e/usability-polish.spec.ts e2e/release-guardrails.spec.ts
+
 ```
 
 `npm run test:e2e:fast` runs the Chromium practice, release-fix, accessibility, and quality specs. For changes to UI, dialogs, styling, PWA assets, service workers, or dependencies, also check:
 
 ```powershell
 npx playwright test e2e/accessibility.spec.ts e2e/quality.spec.ts
+
 ```
 
 For production security headers, CSP, and offline fonts, build first and run the preview check (PowerShell syntax shown in README; use `E2E_PREVIEW=1` in Git Bash/bash):
@@ -53,6 +58,7 @@ For production security headers, CSP, and offline fonts, build first and run the
 ```powershell
 E2E_PREVIEW=1 npx playwright test e2e/security.spec.ts e2e/quality.spec.ts
 npm run test:e2e:firefox
+
 ```
 
 A full `npm run test:e2e` run takes about 20–25 minutes because it includes real-time 5-minute and 10-minute session tests. E2E screenshots are written to the git-ignored `test-results/qa-evidence` directory; keep tracked `qa/` files untouched unless you are deliberately updating curated evidence.
@@ -61,19 +67,19 @@ CI runs three jobs: audit/lint/typecheck/coverage/build; the fast Chromium E2E s
 
 ## Accessibility, privacy, and offline expectations
 
-- New interactive controls need an accessible name, visible keyboard focus, a keyboard path, and a target size of at least 24 × 24 CSS pixels where practical.
-- New screens or dialogs should be added to `e2e/accessibility.spec.ts` or covered by an equivalent axe check. Dialog implementations should use the shared modal hook so focus is trapped, Escape closes, and focus returns to the trigger.
-- Do not add third-party scripts, fonts, analytics, or CDNs. Fonts are self-hosted through Fontsource, and production runs under a same-origin Content Security Policy.
-- When changing the service worker or public assets, update the cache version in `public/sw.js` if precached files change, and verify the production-preview check still finds cached font files and works offline.
-- If you change security headers, keep `vercel.json` and `preview.headers` in `vite.config.ts` in sync so local preview verification matches deployment.
-- Ordinary practice must remain usable with no account, backend, AI configuration, or network after the first successful load. Do not log or transmit practice text, answers, or records.
+* New interactive controls need an accessible name, visible keyboard focus, a keyboard path, and a target size of at least 24 × 24 CSS pixels where practical.
+* New screens or dialogs should be added to `e2e/accessibility.spec.ts` or covered by an equivalent axe check. Dialog implementations should use the shared modal hook so focus is trapped, Escape closes, and focus returns to the trigger.
+* Do not add third-party scripts, fonts, analytics, or CDNs. Fonts are self-hosted through Fontsource, and production runs under a same-origin Content Security Policy.
+* When changing the service worker or public assets, update the cache version in `public/sw.js` if precached files change, and verify the production-preview check still finds cached font files and works offline.
+* If you change security headers, keep `vercel.json` and `preview.headers` in `vite.config.ts` in sync so local preview verification matches deployment.
+* Ordinary practice must remain usable with no account, backend, AI configuration, or network after the first successful load. Do not log or transmit practice text, answers, or records.
 
 When changing metrics, scoring, or passage continuation, update the shared scoring evidence and its regression tests together:
 
-- `src/scoringEvidence.test.ts`
-- `src/scoring.test.ts`
-- `e2e/scoring-fixture-parity.spec.ts`
-- `e2e/practice-scoring.spec.ts`
+* `src/scoringEvidence.test.ts`
+* `src/scoring.test.ts`
+* `e2e/scoring-fixture-parity.spec.ts`
+* `e2e/practice-scoring.spec.ts`
 
 Add a failing test first for bug fixes and new behavior, then implement the minimal change and keep the whole unit suite green.
 
@@ -83,15 +89,26 @@ Passages live in `src/passages.ts`, `src/longPassages.ts`, and `src/phase5Passag
 
 ```ts
 {
-  id: string;          // stable unique id (for example p-351)
+  id: string;          // stable unique id (for example p-1001)
   title: string;
-  category: 'General English' | 'Legal English' | 'Court Proceedings' |
-    'Judgments and Orders' | 'Government Administration' |
-    'Official Correspondence' | 'Statutory and Constitutional' |
-    'Technical and Financial';
+  category:
+    | 'General English'
+    | 'Legal English'
+    | 'Court Proceedings'
+    | 'Judgments and Orders'
+    | 'Government Administration'
+    | 'Official Correspondence'
+    | 'Statutory and Constitutional'
+    | 'Technical and Financial'
+    | 'Legal & Court Drafting'
+    | 'News Articles & Editorials'
+    | 'Government Circulars & Official Notices'
+    | 'Formal Business & Office Correspondence'
+    | 'General Formal English';
   difficulty: 'Intermediate' | 'Advanced' | 'Expert';
   text: string;        // original synthetic practice text
 }
+
 ```
 
 Guidelines for passage contributions:
@@ -108,8 +125,8 @@ Use the issue templates on GitHub. Include clear reproduction steps, expected be
 
 ## Pull requests
 
-- Keep changes focused and explain the user-visible effect.
-- Update documentation when behavior, setup, scoring, accessibility, or deployment headers change.
-- Confirm the verification commands above pass and note any checks you could not run.
-- Add or update tests first for bug fixes and new behavior.
-- By contributing, you agree that your code, tests, documentation, and original passage text are contributed under the MIT License.
+* Keep changes focused and explain the user-visible effect.
+* Update documentation when behavior, setup, scoring, accessibility, or deployment headers change.
+* Confirm the verification commands above pass and note any checks you could not run.
+* Add or update tests first for bug fixes and new behavior.
+* By contributing, you agree that your code, tests, documentation, and original passage text are contributed under the MIT License.
