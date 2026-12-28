@@ -34,12 +34,12 @@ Most typing sites are generic speed tests: they measure WPM but do not mirror re
 
 - **Hard Copy mode across all modes** — passages stay visible while typing from a printed sheet, with Hard Copy badges, dedicated filters, and session tagging.
 - **1,000-passage synthetic library** — organized into four length tiers and 13 categories, including 50 genuine long passages for 10–15 minute simulations.
-- **Candidate-first results** — five core outcomes (Net WPM, Accuracy, Errors, Backspaces, Time), plain-English Mistake Review, and collapsed Detailed Forensics.
+- **Candidate-first results** — five core outcomes (Net WPM, Accuracy, Errors, Backspaces, Time), plain-English aligned Mistake Review, and collapsed Detailed Forensics. Exam presets report their own error total (including full/half and split-word mistakes) on the core ERRORS card and show preset-only forensics instead of generic practice scores. Mistake Review aligns shifted text, counts joined or split words once as spacing errors, and counts omitted or repeated words once at word level.
 - **Local data safety** — IndexedDB storage, JSON backup/restore with merge-by-ID, backup reminders, CSV exports, schema migration support, and legacy-record handling.
 - **PWA / offline support** — self-hosted fonts, service worker caching, installable manifest, and zero third-party requests.
 - **Optional AI Passage Lab** — off by default and configured only via server-side environment variables; ordinary practice never requires it.
 
-**Tech Stack:** React 19, TypeScript, Vite, Tailwind CSS, IndexedDB, PWA (Service Worker + Web Manifest), Vitest (388 unit tests), Playwright (E2E at 1366×768), oxlint, and Vercel deployment config with CSP/security headers.
+**Tech Stack:** React 19, TypeScript, Vite, Tailwind CSS, IndexedDB, PWA (Service Worker + Web Manifest), Vitest (429 unit tests), Playwright (E2E at 1366×768), oxlint, and Vercel deployment config with CSP/security headers.
 
 ---
 
@@ -91,9 +91,10 @@ Exam Simulation does not auto-switch to a different passage.
 ## Strengths & Trade-Offs
 
 ### Strengths
-- **Genuine exam-rule fidelity** — presets are backed by a dedicated, unit-tested evaluation module rather than cosmetic labels.
+- **Genuine exam-rule fidelity** — presets are backed by a dedicated, unit-tested evaluation module, and result cards and forensics render the same preset error total and metrics as the PASS/FAIL verdict rather than generic practice numbers.
+- **Consistent mistake accounting** — aligned character and word diffs keep shifted text stable; joined/split words count once as spacing errors, skipped/repeated words count once at word level, and the forensics ledger reconciles entry events, corrected and uncorrected mistakes, answer errors now, and historical accuracy.
 - **Privacy-first architecture** — no accounts, analytics, or third-party calls.
-- **Strong test culture** — 388 unit tests, mode × duration × profile scoring matrix, accessibility/security specs, and release guardrails for scroll, results visibility, backups, and legacy records.
+- **Strong test culture** — 429 unit tests, mode × duration × profile scoring matrix, accessibility/security specs, and release guardrails for scroll, results visibility, exam result/verdict consistency, backups, and legacy records.
 - **Thoughtful data model** — stable IDs, versioned backups, schema migrations, non-destructive merge restore, and legacy records excluded from personal bests.
 - **Clear UX discipline** — one job per screen, results above the fold, progressive disclosure of forensics, and clean category/cutoff selectors.
 - **Honest positioning** — clear simulation disclaimers, original synthetic passages, no official logos/questions, MIT licence.
@@ -111,12 +112,13 @@ Exam Simulation does not auto-switch to a different passage.
 
 ## Key Engineering Lessons (If Building Something Similar or Better)
 
-1. **Make exam rules first-class data + pure functions.** Keep every formula (Net WPM, penalties, cutoffs) in one tested module and have the UI render exactly what the evaluator persists so the result card and PASS/FAIL verdict never diverge.
-2. **Design storage and backup before features.** Schema versions, stable IDs, non-destructive merge restore, and backup metadata round-tripping are much harder to retrofit later.
-3. **Treat content as a product asset.** Validate counts, tiers, uniqueness, category balance, and originality in automated tests so passages never devolve into repetitive templates.
-4. **Optimize per-keystroke work for large text.** In continuous 1,000-passage runs (~1.6M characters), use bounded alignment windows, memoized spreads, and compact interval ledgers so typing never lags.
-5. **Test the real user viewport.** Guard `scrollY === 0`, above-the-fold results, and element visibility at `1366×768`; use `focus({ preventScroll: true })` carefully in typing UIs.
-6. **Keep E2E deterministic and isolated.** Use fake clocks where possible, seed IndexedDB directly, and avoid concurrent Playwright runs sharing the same preview server or `test-results` directory.
-7. **Budget PWA payload early.** Split passages lazily, seed content into IndexedDB, and set explicit precache limits.
-8. **Preserve the privacy promise operationally.** Self-host fonts, enforce CSP, keep AI keys server-side, and never let third-party assets creep in.
-9. **How to push it even further:** Add optional encrypted cloud sync, adaptive weakness-based practice plans, Hindi/regional typing layouts (Kruti Dev / Mangal / Inscript), visual Full vs. Half Mistake diffs, and an official-notification rule tracker—while keeping the clean three-screen, offline-first foundation intact.
+1. **Make exam rules first-class data + pure functions.** Keep every formula (Net WPM, penalties, cutoffs) in one tested module and have every result surface — verdict, core ERRORS card, and forensics — render exactly what the evaluator persists, so preset failures never show conflicting generic 100/100 scores or target text.
+2. **Align before counting.** Use an aligned diff so shifted text does not cascade; collapse joined/split words to one spacing error, collapse omitted/repeated words to one word-level error, and derive uncorrected mistakes from final aligned errors so ledger totals stay mathematically consistent.
+3. **Design storage and backup before features.** Schema versions, stable IDs, non-destructive merge restore, and backup metadata round-tripping are much harder to retrofit later.
+4. **Treat content as a product asset.** Validate counts, tiers, uniqueness, category balance, and originality in automated tests so passages never devolve into repetitive templates.
+5. **Optimize per-keystroke work for large text.** In continuous 1,000-passage runs (~1.6M characters), use bounded alignment windows, memoized spreads, and compact interval ledgers so typing never lags.
+6. **Test the real user viewport.** Guard `scrollY === 0`, above-the-fold results, and element visibility at `1366×768`; use `focus({ preventScroll: true })` carefully in typing UIs.
+7. **Keep E2E deterministic and isolated.** Use fake clocks where possible, seed IndexedDB directly, and avoid concurrent Playwright runs sharing the same preview server or `test-results` directory.
+8. **Budget PWA payload early.** Split passages lazily, seed content into IndexedDB, and set explicit precache limits.
+9. **Preserve the privacy promise operationally.** Self-host fonts, enforce CSP, keep AI keys server-side, and never let third-party assets creep in.
+10. **How to push it even further:** Add optional encrypted cloud sync, adaptive weakness-based practice plans, Hindi/regional typing layouts (Kruti Dev / Mangal / Inscript), visual Full vs. Half Mistake diffs, and an official-notification rule tracker—while keeping the clean three-screen, offline-first foundation intact.
