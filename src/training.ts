@@ -1,21 +1,32 @@
 ﻿import type { ExamInterval, ExamConfiguration } from './exam';
 import type { TypingLedger } from './engine';
+import { alignAttempt, alignOptimal } from './alignment';
 export type Weakness = { kind: 'character' | 'capitalization' | 'punctuation' | 'space' | 'number' | 'word'; label: string; errors: number; opportunities: number; rate: number; confidence: 'insufficient sample' | 'recurring'; corrected?: number; remaining?: number; enteredCharacters?: string[] };
 const punctuation = /[.,;:!?"'()[\]{}-]/u;
 const numeric = /\d/u;
 export function analyzeWeaknesses(target: string, answer: string, minimumOpportunities = 12, ledger?: TypingLedger): Weakness[] {
- const expected = [...target], typed = [...answer];
+ const { expected, typed, operations } = alignAttempt(target, answer);
  const counts = new Map<string, { errors: number; opportunities: number; kind: Weakness['kind']; label: string }>();
- const aligned = expected.length === typed.length;
- for (let i = 0; aligned && i < expected.length; i++) {
-  const e = expected[i]!, a = typed[i]!;
+ for (const op of operations) {
+  if (op.kind === 'extra') continue;
+  if (op.kind === 'missing' && !(op.typedIndex < typed.length || typed.length >= expected.length)) continue;
+  const e = expected[op.expectedIndex]!;
   const kind: Weakness['kind'] = e === ' ' ? 'space' : numeric.test(e) ? 'number' : punctuation.test(e) ? 'punctuation' : e !== e.toLowerCase() ? 'capitalization' : 'character';
   const key = kind + ':' + e; const current = counts.get(key) ?? { errors: 0, opportunities: 0, kind, label: e === ' ' ? 'space' : e };
-  current.opportunities++; if (e !== a) current.errors++; counts.set(key, current);
+  current.opportunities++; if (op.kind !== 'same') current.errors++; counts.set(key, current);
  }
- const words = target.split(/\s+/u), answerWords = answer.split(/\s+/u);
- const spaceAligned = aligned && expected.every((char, i) => (char === ' ') === (typed[i] === ' '));
- if (spaceAligned) words.forEach((word, i) => { if (!word) return; const key = 'word:' + word.toLowerCase(); const current = counts.get(key) ?? { errors: 0, opportunities: 0, kind: 'word' as const, label: word }; current.opportunities++; if ((answerWords[i] ?? '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase() !== word.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()) current.errors++; counts.set(key, current); });
+ const words = target.match(/\S+/gu) ?? [], answerWords = answer.match(/\S+/gu) ?? [];
+ const normalizeWord = (word: string) => word.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+ const wordOps = alignOptimal(words, answerWords, (a, b) => a === b, true);
+ for (const op of wordOps) {
+  if (op.kind === 'extra') continue;
+  if (op.kind === 'missing' && !(op.typedIndex < answerWords.length || answerWords.length >= words.length)) continue;
+  const word = words[op.expectedIndex]!;
+  const answered = op.kind === 'missing' ? '' : answerWords[op.typedIndex] ?? '';
+  const key = 'word:' + word.toLowerCase();
+  const current = counts.get(key) ?? { errors: 0, opportunities: 0, kind: 'word' as const, label: word };
+  current.opportunities++; if (normalizeWord(answered) !== normalizeWord(word)) current.errors++; counts.set(key, current);
+ }
  if (ledger?.errorObservations?.length) {
   counts.clear();
   for (const opportunity of ledger.characterOpportunities ?? []) {

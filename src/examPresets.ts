@@ -276,6 +276,21 @@ export type PresetScoreInput = {
 };
 
 type FullHalf = { full: number; half: number };
+const punctuationPattern = /\p{P}/u;
+function punctuationCount(text: string) {
+  let count = 0;
+  for (const character of text) if (punctuationPattern.test(character)) count += 1;
+  return count;
+}
+function isWhitespaceDifference(item: MistakeAnalysis['characters'][number]) {
+  return item.type === 'space' || /\s/u.test(item.expected) || /\s/u.test(item.typed);
+}
+function isPunctuationDifference(item: MistakeAnalysis['characters'][number]) {
+  return item.type === 'punctuation' || punctuationPattern.test(item.expected) || punctuationPattern.test(item.typed);
+}
+function isMinorCharacterDifference(item: MistakeAnalysis['characters'][number]) {
+  return isWhitespaceDifference(item) || isPunctuationDifference(item) || item.type === 'capitalization' || item.type === 'transposition' || item.type === 'number';
+}
 export function countFullAndHalfMistakes(analysis: MistakeAnalysis): FullHalf {
   const wordOps = [...analysis.words, ...(analysis.incompleteWords ?? [])];
   let full = 0;
@@ -284,12 +299,23 @@ export function countFullAndHalfMistakes(analysis: MistakeAnalysis): FullHalf {
     if (item.type === 'substitution' || item.type === 'missing' || item.type === 'extra') full += 1;
     else half += 1; // capitalization, spacing, transposition, incomplete
   }
-  if (full === 0 && half === 0 && analysis.characters.length > 0) {
+  if (!wordOps.length) {
     for (const item of analysis.characters) {
-      if (item.type === 'substitution' || item.type === 'missing' || item.type === 'extra') full += 1;
-      else half += 1;
+      if (isMinorCharacterDifference(item)) half += 1;
+      else full += 1;
     }
+    return { full, half };
   }
+  // Word operations already own their letters, casing, and spelling. Only
+  // isolated spacing and punctuation differences are added here as half
+  // mistakes, without charging the separator or token punctuation that
+  // belongs to an omitted or inserted word.
+  const structuralWordOps = analysis.words.filter((item) => item.type === 'missing' || item.type === 'extra');
+  let whitespaceErrors = analysis.characters.filter(isWhitespaceDifference).length;
+  whitespaceErrors = Math.max(0, whitespaceErrors - structuralWordOps.length);
+  let punctuationErrors = analysis.characters.filter(isPunctuationDifference).length;
+  for (const item of structuralWordOps) punctuationErrors -= punctuationCount(item.type === 'missing' ? item.expected : item.typed);
+  half += whitespaceErrors + Math.max(0, punctuationErrors);
   return { full, half };
 }
 
