@@ -2,6 +2,8 @@
 
 **Practice under pressure. Improve with precision.**
 
+🔗 **Live App:** [test-type-blush.vercel.app](https://test-type-blush.vercel.app/) · 📦 **Version:** `v1.0.0` · 📄 **License:** [MIT](LICENSE)
+
 **100% local. Offline-ready. No login.** TestType is a free, open-source typing exam simulator for Indian government and court typing tests, including AP High Court, SSC CGL DEST, SSC CHSL, and RRB NTPC CBTST. Everything runs in your browser: your practice history and settings stay on your device, with no account, no tracking, and no backend required for ordinary practice. After the first successful load it works offline as an installable progressive web app.
 
 > **Practice simulation — not an official exam portal.** Rules and cutoffs can vary by year and region; always check your current official notification. Not affiliated with any court or recruitment authority. Every built-in passage is original synthetic practice material, not an official examination question, judgment, or record. Practice metrics are not official scoring rules.
@@ -51,9 +53,9 @@ The library contains exactly 1,000 original synthetic practice passages in four 
 
 | Tier | Count | Typical length |
 | --- | ---: | --- |
-| Very Short | 44 | The original short drills (under 50 words) |
+| Very Short | 44 |under 50 words |
 | Short | 600 | 50–90 words across five curated categories |
-| Medium | 306 | The original longer passages (roughly 100–1,500 words) |
+| Medium | 306 | roughly 100–1,500 words |
 | Long | 50 | 450–620 words, suitable for 10–15 minute simulations |
 
 The 650 added passages are balanced across five categories, with 130 passages in each: **Legal & Court Drafting**, **News Articles & Editorials**, **Government Circulars & Official Notices**, **Formal Business & Office Correspondence**, and **General Formal English**. They are written as realistic exam-grade material — case summaries, court orders, editorials, office memoranda, tenders, audit summaries, banking reports, essays, and civic passages — rather than repetitive templates. The original 350 passages were kept and reclassified: the 44 former Short passages became Very Short and the 306 former Long passages became Medium. A validation test checks the total count, tier word ranges, category balance, unique IDs, titles, and texts, and absence of repeated opening templates.
