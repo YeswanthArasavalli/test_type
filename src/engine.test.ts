@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyAnswerEdit, calculateMetrics, compareAnswer, createTypingLedger, emptyTypingLedger, formatTime, withCanonicalBackspaceActions } from './engine';
+import { applyAnswerEdit, calculateMetrics, compareAnswer, createTypingLedger, emptyTypingLedger, formatTime, reconcileTypingLedger, withCanonicalBackspaceActions } from './engine';
+import { buildContinuousPassage, passages } from './passages';
 
 describe('typing comparison', () => {
   it('uses the observed Backspace action count consistently in final metrics', () => {
@@ -183,6 +184,28 @@ describe('typing comparison', () => {
     expect(repeated.incorrect).toBe(1);
     expect(repeated.uncorrectedMistakes).toBe(1);
     expect(repeated.correctedMistakes + repeated.uncorrectedMistakes).toBe(repeated.incorrectEntryEvents);
+  });
+  it('keeps physical entry-event totals aligned with the reconciled ledger during endurance attempts', () => {
+    const run = buildContinuousPassage(passages[0]!);
+    const answer = 'abcdefghijklmno';
+    const ledger = reconcileTypingLedger(run.text, answer, createTypingLedger(run.text, answer));
+    const result = calculateMetrics(run.text, answer, 242, ledger, true);
+    expect(result.entryEvents).toBe(15);
+    expect(result.entryEvents).toBe(result.correctEntryEvents + result.incorrectEntryEvents);
+    expect(result.incorrectEntryEvents).toBe(ledger.incorrectEntryEvents);
+    expect(result.correctEntryEvents).toBe(ledger.correctEntryEvents);
+    expect(result.uncorrectedMistakes).toBeLessThanOrEqual(result.incorrectEntryEvents);
+    expect(result.correctedMistakes + result.uncorrectedMistakes).toBe(result.incorrectEntryEvents);
+  });
+  it('never invents phantom entry events when an omission has no wrong physical entry', () => {
+    const ledger = reconcileTypingLedger('attachments. The court', 'attache', createTypingLedger('attachments. The court', 'attache'));
+    const result = calculateMetrics('attachments. The court', 'attache', 60, ledger, true);
+    expect(result.incorrect).toBe(1);
+    expect(result.entryEvents).toBe(7);
+    expect(result.entryEvents).toBe(result.correctEntryEvents + result.incorrectEntryEvents);
+    expect(result.incorrectEntryEvents).toBe(1);
+    expect(result.uncorrectedMistakes).toBe(1);
+    expect(result.correctedMistakes).toBe(0);
   });
   it('handles zero-input and zero-duration safely without counting untyped target characters', () => {
     const result = calculateMetrics('a long passage', '', 0);

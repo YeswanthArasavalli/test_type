@@ -540,7 +540,7 @@ test('required repeated reference whitespace stays error free', async ({page}) =
   await expect(page.locator('.p5-result')).toContainText('0 / 0');
 });
 
-test('repeated-word insertion charges inserted characters once and keeps subsequent reference text aligned', async ({page}) => {
+test('repeated-word insertion charges one word-level extra error and keeps subsequent reference text aligned', async ({page}) => {
   await page.goto('/');
   const passage='The Court, on 12 May, received two records.\nThe clerk filed the original.';
   await addCustomPassage(page,'Phase 5G repeated words',passage);
@@ -550,8 +550,8 @@ test('repeated-word insertion charges inserted characters once and keeps subsequ
   await input.press('Enter'); await input.pressSequentially('The clerk filed the original.');
   await page.getByRole('button',{name:'Submit'}).click();
   const result=page.locator('.p5-result');
-  await expect(result).toContainText('98.00 / 100');
-  await expect(result).toContainText('4 / 2');
+  await expect(result).toContainText('99.50 / 100');
+  await expect(result).toContainText('1 / 0.5');
   await expect(result).toContainText('0 / 1');
   await expect(result).toContainText('extra');
 });

@@ -13,8 +13,8 @@ describe('canonical scoring evidence', () => {
     const ledger = reconcileTypingLedger(reference, answer, createTypingLedger(reference, answer));
     const metrics = calculateMetrics(reference, answer, 4, ledger, true);
     const built = buildScoringEvidence(reference, answer, ledger, { ...actions, correctedMistakes:metrics.correctedMistakes });
-    expect(ledger).toMatchObject({ entryEvents:7, correctEntryEvents:7, incorrectEntryEvents:0 });
-    expect(metrics.historicalAccuracy).toBe(87.5);
+    expect(ledger).toMatchObject({ entryEvents:7, correctEntryEvents:6, incorrectEntryEvents:1 });
+    expect(metrics.historicalAccuracy).toBe(85.7);
     expect(metrics.uncorrectedMistakes).toBe(1);
     expect(metrics.entryEvents).toBe(metrics.correctEntryEvents + metrics.incorrectEntryEvents);
     expect(metrics.accuracy).toBe(87.5);

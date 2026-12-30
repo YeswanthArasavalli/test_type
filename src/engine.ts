@@ -91,11 +91,32 @@ function classifyCurrent(target: string, answer: string, ids: number[], events: 
   return ids.map((id) => events.find((item) => item.id === id)?.incorrect ?? true);
 }
 
+function reconciledEntryCounts(entryEvents: number, physicalIncorrect: number, finalErrors: number, activeIncorrect: number) {
+  const activeCurrentIncorrect = Math.min(activeIncorrect, physicalIncorrect);
+  const historicalIncorrect = Math.max(0, physicalIncorrect - activeCurrentIncorrect);
+  const cappedErrors = Math.min(finalErrors, entryEvents);
+  // Final errors can exceed physical incorrect events when an omission or a
+  // grouped word error has no matching wrong key entry. Reclassify existing
+  // correct events instead of inventing phantom entry events; conversely,
+  // collapse extra active incorrect events when one word-level error spans
+  // several entries.
+  const collapsedActiveIncorrect = Math.min(activeCurrentIncorrect, cappedErrors);
+  const incorrectEntryEvents = Math.min(entryEvents, Math.max(historicalIncorrect + collapsedActiveIncorrect, cappedErrors));
+  const correctEntryEvents = entryEvents - incorrectEntryEvents;
+  const uncorrectedMistakes = Math.min(finalErrors, incorrectEntryEvents);
+  const correctedMistakes = incorrectEntryEvents - uncorrectedMistakes;
+  return { entryEvents, correctEntryEvents, incorrectEntryEvents, correctedMistakes, uncorrectedMistakes };
+}
+
 export function reconcileTypingLedger(target:string, answer:string, ledger:TypingLedger):TypingLedger {
   const events=(ledger.events??[]).map((event)=>({...event})); const ids=[...(ledger.currentEventIds??[])];
   const marks=classifyCurrent(target,answer,ids,events,true); const errors=events.filter((x)=>x.incorrect); const grouped=new Map<string,ErrorObservation>();
   for(const item of errors){const key=`${item.expected}\u0000${item.entered}`;const row=grouped.get(key)??{expected:item.expected,entered:item.entered,category:entryCategory(item.expected),incorrectEvents:0,correctedEvents:0,remaining:0};row.incorrectEvents++;if(item.active)row.remaining++;else row.correctedEvents++;grouped.set(key,row);}
-  return {...ledger,events,unresolvedErrors:marks,entryEvents:events.length,incorrectEntryEvents:errors.length,correctEntryEvents:events.length-errors.length,errorObservations:[...grouped.values()]};
+  const analysis=analyzeMistakes(target,answer);
+  const finalErrors=analysis.characters.length+analysis.omittedWords+analysis.extraWords;
+  const activeIncorrect=events.filter((event)=>event.active&&event.incorrect).length;
+  const counts=reconciledEntryCounts(events.length,errors.length,finalErrors,activeIncorrect);
+  return {...ledger,events,unresolvedErrors:marks,...counts,errorObservations:[...grouped.values()]};
 }
 
 /**
@@ -210,27 +231,19 @@ export function calculateMetrics(target: string, answer: string, seconds: number
   }
   const grossWpm = minutes > 0 ? Math.round((ledger.entryEvents / 5 / minutes) * 10) / 10 : 0;
   const accuracy = entered + missing ? Math.round((correct / (entered + missing)) * 1000) / 10 : 0;
-  // Final answer errors are the source of truth for uncorrected mistakes. A
-  // word-level error can span several physical entry events (for example an
-  // extra word), so cap active incorrect entry events at the final error count
-  // instead of turning the extra characters into phantom corrected mistakes.
-  const uncorrectedMistakes = incorrect;
-  let incorrectEntryEvents: number;
+  // Final answer errors are the source of truth for uncorrected mistakes, but
+  // entry-event counts must stay tied to the physical ledger so interval and
+  // historical totals cannot drift from the events that were actually typed.
+  let activeCurrentIncorrect = 0;
   if (ledger.events && ledger.currentEventIds) {
     const eventsById = new Map(ledger.events.map((event) => [event.id, event]));
-    const activeCurrentIncorrect = ledger.currentEventIds.slice(0, entered).filter((id) => {
+    activeCurrentIncorrect = ledger.currentEventIds.slice(0, entered).filter((id) => {
       const event = eventsById.get(id);
       return Boolean(event?.incorrect && event.active);
     }).length;
-    const historicalIncorrect = Math.max(0, ledger.incorrectEntryEvents - activeCurrentIncorrect);
-    incorrectEntryEvents = Math.max(uncorrectedMistakes, historicalIncorrect + Math.min(activeCurrentIncorrect, uncorrectedMistakes));
-  } else {
-    incorrectEntryEvents = Math.max(ledger.incorrectEntryEvents, uncorrectedMistakes);
   }
-  const groupedActiveIncorrect = Math.max(0, ledger.incorrectEntryEvents - incorrectEntryEvents);
-  const correctEntryEvents = ledger.correctEntryEvents + groupedActiveIncorrect;
-  const entryEvents = correctEntryEvents + incorrectEntryEvents;
-  const correctedMistakes = incorrectEntryEvents - uncorrectedMistakes;
+  const physicalEntryEvents = ledger.events ? ledger.events.length : ledger.entryEvents;
+  const { entryEvents, correctEntryEvents, incorrectEntryEvents, correctedMistakes, uncorrectedMistakes } = reconciledEntryCounts(physicalEntryEvents, ledger.incorrectEntryEvents, incorrect, activeCurrentIncorrect);
   const historicalAccuracy = entryEvents ? Math.round((correctEntryEvents / entryEvents) * 1000) / 10 : 0;
   const netWpm = Math.max(0, Math.round((grossWpm * accuracy / 100) * 10) / 10);
   return {
