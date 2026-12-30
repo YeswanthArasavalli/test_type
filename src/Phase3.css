@@ -16,3 +16,16 @@
 .p3-backup-actions button:hover{filter:brightness(.97)}
 .p3-backup-actions button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 .p3-sr-file{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;opacity:0!important}
+
+/* BYOK AI Passage Lab */
+.p3-preset-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.p3-preset-row button[aria-pressed="true"]{background:#174558;border-color:#174558;color:#fff}
+.p3-preset-row button[aria-pressed="true"]:hover{background:#123a4a}
+.p3-field{margin:10px 0}
+.p3-field>label{margin:0}
+.p3-secret-input{display:flex;gap:6px;align-items:stretch}
+.p3-secret-input input{flex:1;min-width:0}
+.p3-secret-input button{flex:0 0 auto;white-space:nowrap}
+.p3-field small{font-weight:400;color:#5a666f;font-size:11px;line-height:1.45}
+.p3-model-actions{margin:12px 0}
+.p3-note code{border:1px solid #d7e2e4;border-radius:4px;background:#f4f8f8;padding:1px 5px;color:#174558;font-size:12px}

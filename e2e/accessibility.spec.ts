@@ -7,7 +7,7 @@ async function openSection(page: import('@playwright/test').Page, name: string) 
   await page.locator('.sidebar nav').getByRole('button', { name }).first().click();
 }
 
-const screens = ['Dashboard', 'Typing Practice', 'Timed Tests', 'Exam Simulation', 'Passage Library', 'Analytics', 'Training Plan', 'Custom Passages', 'Practice History', 'Settings'];
+const screens = ['Dashboard', 'Typing Practice', 'Timed Tests', 'Exam Simulation', 'Passage Library', 'Analytics', 'Training Plan', 'Custom Passages', 'AI Passage Lab', 'Practice History', 'Settings'];
 
 test('core screens have no automated WCAG A/AA violations', async ({ page }) => {
   await page.goto('/');

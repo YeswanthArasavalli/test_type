@@ -10,6 +10,10 @@ function header(source: string, key: string): string | undefined {
   return allHeaders.find((entry) => entry.source === source && entry.key === key)?.value;
 }
 
+function connectSrcSources(policy: string | undefined): string[] {
+  return (policy?.match(/connect-src ([^;]+)/u)?.[1] ?? '').split(/\s+/u).filter(Boolean);
+}
+
 describe('deployment security configuration', () => {
   it('sets a same-origin CSP and defensive headers for every route', () => {
     const csp = header('/(.*)', 'Content-Security-Policy');
@@ -18,6 +22,8 @@ describe('deployment security configuration', () => {
     expect(csp).toContain("font-src 'self'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("connect-src 'self' https: http://localhost:* http://127.0.0.1:*");
+    expect(connectSrcSources(csp)).toEqual(["'self'", 'https:', 'http://localhost:*', 'http://127.0.0.1:*']);
     expect(csp).not.toContain('fonts.googleapis.com');
     expect(csp).not.toContain('unsafe-eval');
     expect(header('/(.*)', 'X-Content-Type-Options')).toBe('nosniff');
@@ -37,5 +43,7 @@ describe('deployment security configuration', () => {
   it('mirrors production headers in the Vite preview config used by local verification', () => {
     expect(viteConfigSource).toContain('preview: { headers: productionHeaders }');
     expect(viteConfigSource).toContain("default-src 'self'; script-src 'self'");
+    expect(viteConfigSource).toContain("connect-src 'self' https: http://localhost:* http://127.0.0.1:*");
+    expect(connectSrcSources(viteConfigSource)).toEqual(["'self'", 'https:', 'http://localhost:*', 'http://127.0.0.1:*']);
   });
 });

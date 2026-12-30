@@ -3,7 +3,7 @@ import { buildContinuousPassage, filterPassages, passageTier, passages, phase1Pa
 import { genericExamConfiguration, validateExamConfiguration } from './exam';
 import { EXAM_PROFILES_KEY, emptyExamProfileStore, loadExamProfileStore, persistExamProfileStore, upsertExamProfile } from './examProfiles';
 import { backupReminder, dismissBackupReminder, loadBackupStatus, recordBackupExported } from './backupStatus';
-import { buildBackup,clearUserData,defaultSettings,loadSettings,normalizeSettings,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,validateBackup,type CustomPassage,type Session,type StoredExam } from './storage';
+import { AI_PROVIDER_STORAGE_KEY,buildBackup,clearUserData,defaultSettings,loadAiProviderConfig,loadSettings,normalizeSettings,persistAiProviderConfig,persistSettings,readCustomPassages,readExams,readPlanCompletions,readSessions,restoreBackup,saveCustomPassage,saveExam,savePlanCompletion,saveSession,summarize,validateBackup,type CustomPassage,type Session,type StoredExam } from './storage';
 import { aggregateAnalytics, unifyRecords } from './analytics';
 import { currentProvenance } from './provenance';
 
@@ -33,6 +33,18 @@ describe('passage library', () => {
 
 describe('local persistence', () => {
   beforeEach(async () => { localStorage.clear(); await new Promise<void>((resolve, reject) => { const req = indexedDB.deleteDatabase('ap-typing-trainer'); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); req.onblocked = () => reject(new Error('IndexedDB deletion was blocked')); }); });
+  it('persists AI provider settings locally, recovers from invalid JSON, and clears them with local data', async () => {
+    expect(loadAiProviderConfig()).toEqual({ baseUrl: '', apiKey: '', model: '' });
+    persistAiProviderConfig({ baseUrl: 'http://localhost:11434/v1', apiKey: 'local-test-key', model: 'llama3' });
+    expect(localStorage.getItem(AI_PROVIDER_STORAGE_KEY)).toContain('local-test-key');
+    expect(loadAiProviderConfig()).toEqual({ baseUrl: 'http://localhost:11434/v1', apiKey: 'local-test-key', model: 'llama3' });
+    localStorage.setItem(AI_PROVIDER_STORAGE_KEY, '{bad');
+    expect(loadAiProviderConfig()).toEqual({ baseUrl: '', apiKey: '', model: '' });
+    persistAiProviderConfig({ baseUrl: 'https://api.openai.com/v1', apiKey: 'remote-test-key', model: 'gpt-alpha' });
+    await clearUserData();
+    expect(loadAiProviderConfig()).toEqual({ baseUrl: '', apiKey: '', model: '' });
+    expect(localStorage.getItem(AI_PROVIDER_STORAGE_KEY)).toBeNull();
+  });
   it('loads defaults, persists valid settings, and recovers from invalid stored JSON', () => {
     expect(loadSettings()).toEqual(defaultSettings);
     persistSettings({ ...defaultSettings, targetWpm: 55 }); expect(loadSettings().targetWpm).toBe(55);

@@ -37,9 +37,9 @@ Most typing sites are generic speed tests: they measure WPM but do not mirror re
 - **Candidate-first results** — five core outcomes (Net WPM, Accuracy, Errors, Backspaces, Time), plain-English aligned Mistake Review, and collapsed Detailed Forensics. Exam presets report their own error total (including full/half and split-word mistakes) on the core ERRORS card and show preset-only forensics instead of generic practice scores. Mistake Review aligns shifted text, counts joined or split words once as spacing errors, and counts omitted or repeated words once at word level.
 - **Local data safety** — IndexedDB storage, JSON backup/restore with merge-by-ID, backup reminders, CSV exports, schema migration support, and legacy-record handling.
 - **PWA / offline support** — self-hosted fonts, service worker caching, installable manifest, and zero third-party requests.
-- **Optional AI Passage Lab** — off by default and configured only via server-side environment variables; ordinary practice never requires it.
+- **Optional AI Passage Lab (BYOK)** — connect any OpenAI-compatible provider directly from the browser (OpenAI, OpenRouter, Groq, Ollama, or a custom Base URL), discover models or enter a Model ID manually, generate synthetic passages, and save with Hard Copy tagging. Base URL, API key, and Model ID are saved in this browser's LocalStorage so they survive refreshes; they are never sent to TestType, stored in IndexedDB, or included in backups. No AI request fires on load or navigation; ordinary practice never requires it.
 
-**Tech Stack:** React 19, TypeScript, Vite, Tailwind CSS, IndexedDB, PWA (Service Worker + Web Manifest), Vitest (429 unit tests), Playwright (E2E at 1366×768), oxlint, and Vercel deployment config with CSP/security headers.
+**Tech Stack:** React 19, TypeScript, Vite, Tailwind CSS, IndexedDB, PWA (Service Worker + Web Manifest), Vitest (448 unit tests), Playwright (E2E at 1366×768), oxlint, and Vercel deployment config with CSP/security headers.
 
 ---
 
@@ -94,7 +94,7 @@ Exam Simulation does not auto-switch to a different passage.
 - **Genuine exam-rule fidelity** — presets are backed by a dedicated, unit-tested evaluation module, and result cards and forensics render the same preset error total and metrics as the PASS/FAIL verdict rather than generic practice numbers.
 - **Consistent mistake accounting** — aligned character and word diffs keep shifted text stable; joined/split words count once as spacing errors, skipped/repeated words count once at word level, and the forensics ledger reconciles entry events, corrected and uncorrected mistakes, answer errors now, and historical accuracy.
 - **Privacy-first architecture** — no accounts, analytics, or third-party calls.
-- **Strong test culture** — 429 unit tests, mode × duration × profile scoring matrix, accessibility/security specs, and release guardrails for scroll, results visibility, exam result/verdict consistency, backups, and legacy records.
+- **Strong test culture** — 448 unit tests, mode × duration × profile scoring matrix, accessibility/security specs, and release guardrails for scroll, results visibility, exam result/verdict consistency, backups, and legacy records.
 - **Thoughtful data model** — stable IDs, versioned backups, schema migrations, non-destructive merge restore, and legacy records excluded from personal bests.
 - **Clear UX discipline** — one job per screen, results above the fold, progressive disclosure of forensics, and clean category/cutoff selectors.
 - **Honest positioning** — clear simulation disclaimers, original synthetic passages, no official logos/questions, MIT licence.
@@ -120,5 +120,5 @@ Exam Simulation does not auto-switch to a different passage.
 6. **Test the real user viewport.** Guard `scrollY === 0`, above-the-fold results, and element visibility at `1366×768`; use `focus({ preventScroll: true })` carefully in typing UIs.
 7. **Keep E2E deterministic and isolated.** Use fake clocks where possible, seed IndexedDB directly, and avoid concurrent Playwright runs sharing the same preview server or `test-results` directory.
 8. **Budget PWA payload early.** Split passages lazily, seed content into IndexedDB, and set explicit precache limits.
-9. **Preserve the privacy promise operationally.** Self-host fonts, enforce CSP, keep AI keys server-side, and never let third-party assets creep in.
+9. **Preserve the privacy promise operationally.** Self-host fonts, enforce CSP, keep BYOK provider settings browser-local (LocalStorage only, excluded from backups and IndexedDB) with zero background AI requests, document the legacy server-only proxy separately, and never let third-party assets creep in.
 10. **How to push it even further:** Add optional encrypted cloud sync, adaptive weakness-based practice plans, Hindi/regional typing layouts (Kruti Dev / Mangal / Inscript), visual Full vs. Half Mistake diffs, and an official-notification rule tracker—while keeping the clean three-screen, offline-first foundation intact.

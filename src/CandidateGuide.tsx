@@ -43,7 +43,7 @@ export function CandidateGuide({ open, onClose }: { open: boolean; onClose: () =
           </section>
           <section>
             <h3>6. Privacy, offline use, and installation</h3>
-            <p>Ordinary practice works without an account or network connection after the first successful load. Fonts and the app shell are cached offline. In Chrome or Edge you can install the app from the address bar or browser menu for a standalone window. AI Passage Lab is optional and stays disabled unless configured by the deployer.</p>
+            <p>Ordinary practice works without an account or network connection after the first successful load. Fonts and the app shell are cached offline. In Chrome or Edge you can install the app from the address bar or browser menu for a standalone window. AI Passage Lab is optional and uses your own OpenAI-compatible provider; your Base URL, API key, and Model ID are saved in this browser so they survive refreshes, are left out of backups, and can be removed with Delete all local data. No AI request is made until you click Discover Models or Generate.</p>
           </section>
           <section>
             <h3>Limitations</h3>

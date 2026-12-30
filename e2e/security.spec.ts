@@ -12,6 +12,7 @@ test('production preview serves security headers and runs under its CSP without 
   expect(headers['content-security-policy']).toContain("default-src 'self'");
   expect(headers['content-security-policy']).toContain("script-src 'self'");
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).toContain("connect-src 'self' https: http://localhost:* http://127.0.0.1:*");
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['x-frame-options']).toBe('DENY');
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
@@ -46,4 +47,35 @@ test('production preview serves security headers and runs under its CSP without 
   }), { timeout: 15_000 }).toBe(true);
 
   expect(errors).toEqual([]);
+});
+
+test('ordinary navigation and loading AI Passage Lab make no third-party or backend API requests', async ({ page }) => {
+  const appOrigin = 'http://127.0.0.1:4173';
+  const external: string[] = [];
+  const api: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.origin !== appOrigin) external.push(request.url());
+    else if (url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`);
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+  const sections = ['Dashboard', 'Typing Practice', 'Timed Tests', 'Exam Simulation', 'Accuracy Practice', 'Targeted Drills', 'Endurance Training', 'Passage Library', 'Practice History', 'Settings', 'Analytics', 'Training Plan', 'Custom Passages', 'AI Passage Lab'];
+  for (const name of sections) {
+    const menu = page.getByRole('button', { name: 'Menu' });
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('.sidebar nav').getByRole('button', { name, exact: true }).click();
+    if (name === 'AI Passage Lab') {
+      await expect(page.getByRole('heading', { name: 'AI passage lab' })).toBeVisible();
+      await expect(page.getByLabel('Base URL')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Discover Models' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Generate synthetic passage' })).toBeEnabled();
+    }
+    await page.waitForTimeout(75);
+  }
+  await page.waitForTimeout(300);
+  expect(external).toEqual([]);
+  expect(api).toEqual([]);
 });

@@ -1,3 +1,6 @@
+// Optional legacy server-side AI proxy kept for deployments that still configure
+// server-only AI_* variables. The browser AI Passage Lab is Bring Your Own Key
+// and calls the user's chosen provider directly; it never calls this route.
 import { buildGenerationPrompt,validateGenerationInput,validateGeneratedText } from '../src/aiGeneration.ts';
 import { standardizedWordCount } from '../src/passageAudit.ts';
 type Request={method?:string;headers:Record<string,string|string[]|undefined>;body?:unknown;socket?:{remoteAddress?:string}};

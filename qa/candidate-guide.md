@@ -31,4 +31,4 @@ This is an independent practice tool. All 350 built-in passages are original syn
 2. To move records to another browser or device, open Settings there, choose the backup file, inspect its preview, and confirm the merge. Existing matching record IDs are retained; repeated imports do not duplicate them.
 3. CSV exports are available from Settings and Analytics. Offline use is local to that browser and does not synchronize devices. A successful online load is required before the first offline visit.
 
-AI passage generation is optional and remains unavailable until a deployment has server-side configuration and a private access key. Ordinary practice does not require AI or an account.
+AI Passage Lab is optional and uses your own OpenAI-compatible provider (OpenAI, OpenRouter, Groq, local Ollama, or a custom Base URL). Enter your own API key; your Base URL, API key, and Model ID are saved in this browser so they survive refreshes, are never included in backups, and can be removed with Delete all local data. No provider request is made until you click Discover Models or Generate. Ordinary practice does not require AI or an account.

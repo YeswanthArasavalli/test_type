@@ -56,7 +56,7 @@ function allFromStore<T>(db: IDBDatabase, name: string) { return new Promise<T[]
 export async function readCustomPassages() { const db=await database(); try { return (await allFromStore<CustomPassage>(db,'customPassages')).filter(isCustomPassage).map(normalizeCustomPassage).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)); } finally { db.close(); } }
 export async function saveCustomPassage(item: CustomPassage) { if (!isCustomPassage(item)) throw new Error('Custom passage is invalid.'); const db=await database(); return new Promise<void>((resolve,reject)=>{ const tx=db.transaction('customPassages','readwrite'); tx.objectStore('customPassages').put(item); tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>{db.close();reject(tx.error);}; tx.onabort=()=>{db.close();reject(tx.error ?? new Error('Passage save was cancelled.'));}; }); }
 export async function deleteCustomPassage(id: string) { const db=await database(); return new Promise<void>((resolve,reject)=>{ const tx=db.transaction('customPassages','readwrite'); tx.objectStore('customPassages').delete(id); tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>{db.close();reject(tx.error);}; }); }
-export async function clearUserData(){const db=await database();return new Promise<void>((resolve,reject)=>{const tx=db.transaction(['sessions','exams','customPassages','planCompletions'],'readwrite');for(const name of ['sessions','exams','customPassages','planCompletions'])tx.objectStore(name).clear();tx.oncomplete=()=>{db.close();localStorage.removeItem('ap-typing-settings-v1');localStorage.removeItem('typing-active-exam-v1');localStorage.removeItem(EXAM_PROFILES_KEY);clearBackupStatus();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error ?? new Error('Data deletion was rolled back.'));};});}
+export async function clearUserData(){const db=await database();return new Promise<void>((resolve,reject)=>{const tx=db.transaction(['sessions','exams','customPassages','planCompletions'],'readwrite');for(const name of ['sessions','exams','customPassages','planCompletions'])tx.objectStore(name).clear();tx.oncomplete=()=>{db.close();localStorage.removeItem('ap-typing-settings-v1');localStorage.removeItem(AI_PROVIDER_STORAGE_KEY);localStorage.removeItem('typing-active-exam-v1');localStorage.removeItem(EXAM_PROFILES_KEY);clearBackupStatus();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error ?? new Error('Data deletion was rolled back.'));};});}
 export async function readPlanCompletions() { const db=await database(); try { return (await allFromStore<PlanCompletion>(db,'planCompletions')).filter(isPlanCompletion); } finally { db.close(); } }
 export async function savePlanCompletion(item: PlanCompletion) { const db=await database(); return new Promise<boolean>((resolve,reject)=>{ const tx=db.transaction('planCompletions','readwrite'); const store=tx.objectStore('planCompletions'); const check=store.get(item.id); check.onsuccess=()=>{if(!check.result)store.add(item);}; tx.oncomplete=()=>{db.close();resolve(!check.result);}; tx.onerror=()=>{db.close();reject(tx.error);}; }); }
 
@@ -143,6 +143,20 @@ export async function updateExam(exam: StoredExam): Promise<void> {
   });
 }
 
+export const AI_PROVIDER_STORAGE_KEY = 'ap-ai-provider-v1';
+export type AiProviderConfig = { baseUrl: string; apiKey: string; model: string };
+const emptyAiProviderConfig: AiProviderConfig = { baseUrl: '', apiKey: '', model: '' };
+export function loadAiProviderConfig(): AiProviderConfig {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(AI_PROVIDER_STORAGE_KEY) ?? 'null') as Partial<AiProviderConfig> | null;
+    if (!parsed || typeof parsed !== 'object') return { ...emptyAiProviderConfig };
+    return { baseUrl: typeof parsed.baseUrl === 'string' ? parsed.baseUrl : '', apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '', model: typeof parsed.model === 'string' ? parsed.model : '' };
+  } catch { return { ...emptyAiProviderConfig }; }
+}
+export function persistAiProviderConfig(config: AiProviderConfig): void {
+  if (!config.baseUrl && !config.apiKey && !config.model) { localStorage.removeItem(AI_PROVIDER_STORAGE_KEY); return; }
+  localStorage.setItem(AI_PROVIDER_STORAGE_KEY, JSON.stringify({ baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model }));
+}
 export function loadSettings(): Settings {
   try {
     const parsed = JSON.parse(localStorage.getItem('ap-typing-settings-v1') ?? 'null') as Partial<Settings> | null;

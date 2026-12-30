@@ -21,7 +21,7 @@ We want candidates with different abilities, devices, and input methods to be ab
 
 ## How accessibility is tested
 
-- **Automated checks:** Playwright runs `@axe-core/playwright` with WCAG 2.0, 2.1, and 2.2 A/AA tags against Dashboard, Typing Practice, Timed Tests, Exam Simulation, Passage Library, Analytics, Training Plan, Custom Passages, Practice History, Settings, active practice, examination setup, and the passage preview dialog. The suite fails on any reported violation.
+- **Automated checks:** Playwright runs `@axe-core/playwright` with WCAG 2.0, 2.1, and 2.2 A/AA tags against Dashboard, Typing Practice, Timed Tests, Exam Simulation, Passage Library, Analytics, Training Plan, Custom Passages, AI Passage Lab, Practice History, Settings, active practice, examination setup, and the passage preview dialog. The suite fails on any reported violation.
 - **Interaction tests:** automated browser tests cover the skip link, focusable passage reference, keyboard focus containment and Escape handling in dialogs, focus restoration, empty-dashboard guidance, and the delete-all-data confirmation path.
 - **Manual checks:** contributors are asked to check new UI with keyboard-only navigation, browser zoom, and a screen reader where available before opening a pull request.
 
@@ -30,7 +30,7 @@ We want candidates with different abilities, devices, and input methods to be ab
 - Automated axe checks catch many common issues but cannot verify everything, such as the quality of alternative text, reading order, or the experience of a specific screen reader. A formal audit with assistive-technology users has **not** been completed.
 - The typing surface is intentionally text-based and time-sensitive. People who cannot use a physical keyboard may need alternative input or additional time allowances; the app does not currently offer a full switch-access or speech-input mode beyond standard operating-system input.
 - Mobile layouts support review and practice, but a virtual keyboard does not reproduce a physical examination keyboard.
-- The optional AI passage generator depends on a deployment's configuration and external provider; its availability is not guaranteed.
+- The optional AI Passage Lab depends on the user's chosen external provider, network connectivity, and the provider's browser CORS support; its availability is not guaranteed.
 - Very large custom passages and long timed runs rely on scrollable regions; performance and usability with extremely long text have been tested at 120,000 characters at the scoring layer, not exhaustively with every screen reader.
 - Browser-specific behavior varies. Chromium-based desktop browsers are the primary target; Firefox has a production-preview smoke check; Safari has not been verified.
 

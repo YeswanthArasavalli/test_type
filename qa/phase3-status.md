@@ -12,9 +12,9 @@ Phase 3 extends the existing Vite/React app and Phase 2 IndexedDB records. The o
 - Actual-record dashboard and analytics periods/filters, daily trends, exam/endurance evidence, session type separation, filtered CSV, and summary export.
 - Deterministic daily plan with configurable time, target, difficulty, examination date and duration; recommendations explain their evidence; completions persist independently of session rows. Dismissal/restore is available while the plan page is open and resets when the plan is regenerated or reloaded.
 - Custom passage create/edit/delete/duplicate, TXT import, preview, search and filters; built-in/custom/approved AI passages share constrained random selection. New records preserve a text snapshot so later edits/deletion do not change the historical passage reference.
-- Versioned JSON backup with validation, count preview, confirmed merge, stable-ID duplicate skipping, and current data retention. Restore performs writes in one multi-store IndexedDB transaction and attempts settings rollback on failure. API keys are excluded.
+- Versioned JSON backup with validation, count preview, confirmed merge, stable-ID duplicate skipping, and current data retention. Restore performs writes in one multi-store IndexedDB transaction and attempts settings rollback on failure. Saved AI provider settings are excluded from backups.
 - CSV escaping, Unicode/newline handling, formula-injection protection, and blanks for unavailable historical metrics.
-- Optional Vercel-compatible OpenAI-style generation route with server-only configuration, private access-key check, bounded inputs/outputs, timeout, safe upstream configuration, sanitized errors, explicit reference-text consent, cancellable browser request, and explicit preview approval before local save. Live generation remains disabled until deployment configuration is supplied.
+- Optional AI Passage Lab updated to Bring Your Own Key (BYOK): browser-direct OpenAI-compatible provider connection with quick Base URL presets, strict `https://` plus localhost/127.0.0.1 URL validation, API key with show/hide, user-triggered Discover Models with sorted Model dropdown and manual Model ID fallback, cancellable browser-direct chat completion request, explicit reference-text consent, hard-copy tagging, and explicit preview approval before local save. Base URL, API key, and Model ID are saved in LocalStorage (`ap-ai-provider-v1`) so they survive refreshes and are cleared by Delete all local data; they are excluded from IndexedDB and backups. No provider requests fire on page load or tab switch. The original server-proxy route (`api/generate.ts`) remains as an optional legacy server-only endpoint and is not called by the AI Passage Lab UI.
 - Service-worker shell/static asset caching, offline dashboard and local practice/history, user-triggered safe update activation, and explicit online requirement for AI.
 
 ## Metric and recommendation rules
@@ -25,7 +25,7 @@ The local plan uses the configured daily minute budget, existing targets and ava
 
 ## AI security and verification boundaries
 
-Browser input is never used as an upstream URL. Provider ID, base URL, model, API credential, timeout and token cap are read server side. A 32-character-or-longer `AI_ACCESS_KEY` is required on POST; this private shared key is an access mechanism, not user identity. The in-memory per-IP rate limit is best effort only and does not enforce a global quota across serverless instances. Provider responses are treated as untrusted text and rendered as text. The mock browser test checks consent and explicit save. Unit tests mock the provider. No real credentials or live provider requests were used; no pricing or model availability was asserted.
+BYOK requests go directly from the browser to the user's chosen provider; the Base URL, API key, and Model ID are saved in LocalStorage (`ap-ai-provider-v1`) so they survive refreshes, never written to IndexedDB, and excluded from backups. They are removed by Delete all local data or clearing site data. Base URLs accept `https://` plus `http://localhost` and `http://127.0.0.1` only, rejecting embedded credentials, query strings, fragments, and remote plain `http://`. CSP `connect-src` allows `'self'`, `https:`, and localhost loopback ports for user-triggered requests while other directives stay same-origin. No provider request is made on page load or navigation. Provider responses are treated as untrusted text, validated and rendered as text, and generation requires explicit reference consent and preview approval. The legacy `api/generate.ts` server proxy, if enabled by a deployer, still reads provider configuration only server-side and requires its private `AI_ACCESS_KEY`. Unit and browser tests mock the provider endpoints; no real credentials or live provider requests were used.
 
 ## Storage and backup behavior
 
@@ -51,7 +51,7 @@ Screenshots are stored in [`phase3-evidence`](phase3-evidence/): dashboard, anal
 
 ## Known limits and remaining verification
 
-- Live provider generation is unverified and must remain disabled until the owner configures server environment values and a private access key. Live verification requires separate owner authorization and explicit price/request limits.
+- Live provider calls remain unverified and require users to supply their own provider credentials and browser CORS support. No real API keys or priced requests are used in automated tests.
 - Serverless in-memory rate limiting is not global quota enforcement.
 - Browser cancellation aborts the client request; a provider that already received it may still finish processing. The app does not retry.
 - Local data is browser/device scoped; offline support is not synchronization.
