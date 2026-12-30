@@ -3,7 +3,49 @@ import type { Passage } from './passages.ts';
 export type GenerationInput={category:string;subject:string;difficulty:'Intermediate'|'Advanced'|'Expert';targetStandardizedWords:number;durationMinutes:number;targetWpm:number;punctuationComplexity:'Standard'|'Advanced'|'High';numericalComplexity:'Low'|'Moderate'|'High';referenceText?:string;referenceConsent?:boolean};
 const categories=['General English','Legal English','Court proceedings','Judgment-style prose','Government administration','Official correspondence','Administrative reports','Procedural notices'];
 export function validateGenerationInput(x:unknown):GenerationInput{if(!x||typeof x!=='object')throw new Error('Generation settings are required.');const v=x as Partial<GenerationInput>;if(!categories.includes(v.category ?? ''))throw new Error('Choose a supported passage category.');if(typeof v.subject!=='string'||v.subject.trim().length<3||v.subject.length>160)throw new Error('Subject must be between 3 and 160 characters.');if(!['Intermediate','Advanced','Expert'].includes(v.difficulty ?? ''))throw new Error('Choose a supported difficulty.');if(!Number.isInteger(v.targetStandardizedWords)||v.targetStandardizedWords!<100||v.targetStandardizedWords!>2500)throw new Error('Target length must be between 100 and 2,500 standardized words.');if(![5,10,15,20,30].includes(v.durationMinutes ?? -1))throw new Error('Choose a supported test duration.');if(![45,60,75].includes(v.targetWpm ?? -1))throw new Error('Choose 45, 60, or 75 WPM.');if(!['Standard','Advanced','High'].includes(v.punctuationComplexity ?? ''))throw new Error('Choose a supported punctuation level.');if(!['Low','Moderate','High'].includes(v.numericalComplexity ?? ''))throw new Error('Choose a supported numeric complexity.');const referenceText=typeof v.referenceText==='string'?v.referenceText.trim():undefined;if(referenceText&&referenceText.length>3000)throw new Error('Reference text is limited to 3,000 characters.');if(referenceText&&v.referenceConsent!==true)throw new Error('Explicit consent is required before reference text can be sent.');return{category:v.category!,subject:v.subject.trim(),difficulty:v.difficulty!,targetStandardizedWords:v.targetStandardizedWords!,durationMinutes:v.durationMinutes!,targetWpm:v.targetWpm!,punctuationComplexity:v.punctuationComplexity!,numericalComplexity:v.numericalComplexity!,referenceConsent:v.referenceConsent,...(referenceText?{referenceText}:{})};}
-export function buildGenerationPrompt(v:GenerationInput){return `Write one original synthetic English typing-practice passage. It must not claim to be a genuine judgment, official record, or official examination passage. Use coherent formal prose with varied sentence structures and logical progression.\nCategory: ${v.category}\nSubject: ${v.subject}\nDifficulty: ${v.difficulty}\nApproximate standardized length: ${v.targetStandardizedWords} words, where standardized words means Unicode characters including spaces divided by five.\nIntended timing: ${v.durationMinutes} minutes at ${v.targetWpm} WPM.\nPunctuation complexity: ${v.punctuationComplexity}. Numerical and reference-code complexity: ${v.numericalComplexity}.\nAvoid repeated boilerplate, padding, Markdown, HTML, and code fences. Return a JSON object with title and text strings. Synthetic provenance is required. ${v.referenceText?`Use this user-provided reference only as topic/context, do not quote it at length, and do not state unsupported facts:\n${v.referenceText}`:''}`;}
+export const GENERATION_MIN_LENGTH_RATIO = 0.8;
+export const GENERATION_TARGET_TRIM_RATIO = 1.1;
+export function generationMaxTokens(targetStandardizedWords: number) {
+  return Math.min(12_000, Math.max(1500, Math.ceil(targetStandardizedWords * 2.5) + 500));
+}
+export function buildGenerationPrompt(v:GenerationInput, options?: { previousStandardizedWords?: number }) {
+  const targetCharacters = v.targetStandardizedWords * 5;
+  const approximateWords = Math.round(targetCharacters / 6);
+  const minCharacters = Math.ceil(targetCharacters * GENERATION_MIN_LENGTH_RATIO);
+  const maxCharacters = Math.floor(targetCharacters * GENERATION_TARGET_TRIM_RATIO);
+  const retryNote =
+    options?.previousStandardizedWords !== undefined
+      ? `\nImportant: your previous attempt was too short at ${options.previousStandardizedWords.toFixed(1)} standardized words. Write a complete replacement passage near ${targetCharacters} characters (${v.targetStandardizedWords} standardized words).`
+      : '';
+  return `Write one original synthetic English typing-practice passage. It must not claim to be a genuine judgment, official record, or official examination passage. Use coherent formal prose with varied sentence structures and logical progression.\nCategory: ${v.category}\nSubject: ${v.subject}\nDifficulty: ${v.difficulty}\nLength: the "text" value must contain about ${targetCharacters} characters including spaces (${v.targetStandardizedWords} standardized words, where each standardized word is 5 Unicode characters including spaces; this is about ${approximateWords} English words). Keep the text between ${minCharacters} and ${maxCharacters} characters. Develop several coherent paragraphs instead of returning a brief summary, and do not pad with repeated boilerplate.\nIntended timing: ${v.durationMinutes} minutes at ${v.targetWpm} WPM.\nPunctuation complexity: ${v.punctuationComplexity}. Numerical and reference-code complexity: ${v.numericalComplexity}.\nAvoid Markdown, HTML, and code fences. Return a JSON object with title and text strings. Synthetic provenance is required. ${v.referenceText?`Use this user-provided reference only as topic/context, do not quote it at length, and do not state unsupported facts:\n${v.referenceText}`:''}${retryNote}`;
+}
+export function trimGeneratedText(text: string, targetStandardizedWords: number) {
+  const maxCharacters = Math.floor(targetStandardizedWords * GENERATION_TARGET_TRIM_RATIO * 5);
+  const minCharacters = Math.ceil(targetStandardizedWords * GENERATION_MIN_LENGTH_RATIO * 5);
+  const characters = Array.from(text);
+  if (characters.length <= maxCharacters) return text;
+  let cut = -1;
+  for (let index = maxCharacters - 1; index >= minCharacters; index--) {
+    if (/[.!?]/u.test(characters[index]!)) {
+      let boundary = index + 1;
+      while (boundary < characters.length && /["')\]\u201d\u2019]/u.test(characters[boundary]!)) boundary++;
+      if (boundary <= maxCharacters && (boundary === characters.length || /\s/u.test(characters[boundary]!))) {
+        cut = boundary;
+        break;
+      }
+    }
+  }
+  if (cut < 0) {
+    for (let index = maxCharacters - 1; index >= 0; index--) {
+      if (/\s/u.test(characters[index]!)) {
+        cut = index;
+        break;
+      }
+    }
+  }
+  if (cut < 0) cut = maxCharacters;
+  return characters.slice(0, cut).join('').trim();
+}
 export function validateGeneratedText(text:string,target:number){const normalized=text.normalize('NFC').replace(/\r\n?/gu,'\n').trim();const warnings:string[]=[];if(!normalized)return{safe:false,text:normalized,warnings:['The provider returned empty text.']};if(/<\/?(?:script|iframe|object|embed|style|svg|math|html|body|img|a)\b|javascript\s*:/iu.test(normalized))return{safe:false,text:normalized,warnings:['HTML or executable-looking content was rejected.']};if(/```|~~~|^\s{0,3}#{1,6}\s/mu.test(normalized))warnings.push('Markdown markers were found. Review formatting before practice.');const paragraphs=normalized.split(/\n\s*\n/u).filter(Boolean);const p:Passage={id:'validation',title:'Generated preview',category:'General English',difficulty:'Advanced',text:normalized};if(repeatedParagraphs([p]).length)warnings.push('Repeated paragraphs were detected.');const sentence=normalized.split(/[.!?]+\s+/u).map((x)=>x.trim().toLowerCase()).filter(Boolean);if(new Set(sentence).size<sentence.length*.8)warnings.push('Repeated sentence patterns were detected.');const words=standardizedWordCount(normalized);if(words<target*.8)warnings.push(`Passage is shorter than requested: ${words.toFixed(1)} standardized words versus ${target}.`);if(words>target*1.25)warnings.push(`Passage is longer than requested: ${words.toFixed(1)} standardized words versus ${target}.`);if(paragraphs.length<2)warnings.push('The passage contains fewer than two paragraphs; review its coherence and structure.');return{safe:true,text:normalized,warnings};}
 
 export type AiProviderPreset = { id: string; label: string; baseUrl: string };
@@ -95,14 +137,20 @@ export function parseGeneratedPassageContent(content: string): { title: string; 
   throw new Error('The provider returned an invalid response structure.');
 }
 
-export function extractChatCompletionContent(payload: unknown): string {
+export function extractChatCompletion(payload: unknown): { content: string; finishReason: string | null } {
   const choices = payload && typeof payload === 'object' ? (payload as { choices?: unknown }).choices : undefined;
-  const first = Array.isArray(choices) ? (choices[0] as { message?: { content?: unknown } } | undefined) : undefined;
+  const first = Array.isArray(choices)
+    ? (choices[0] as { finish_reason?: unknown; message?: { content?: unknown } } | undefined)
+    : undefined;
   const content = first?.message?.content;
   if (typeof content !== 'string' || !content.trim() || content.length > 60_000) {
     throw new Error('The provider returned an invalid response structure.');
   }
-  return content;
+  return { content, finishReason: typeof first?.finish_reason === 'string' ? first.finish_reason : null };
+}
+
+export function extractChatCompletionContent(payload: unknown): string {
+  return extractChatCompletion(payload).content;
 }
 
 type ProviderRequestKind = 'models' | 'chat';
@@ -231,41 +279,59 @@ export async function requestProviderPassage(input: {
   const model = typeof input.model === 'string' ? input.model.trim() : '';
   if (!model) throw new Error('Choose or enter a model ID before generating.');
   const generation = validateGenerationInput(input.generation);
+  const target = generation.targetStandardizedWords;
+  const minimumWords = target * GENERATION_MIN_LENGTH_RATIO;
   const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
   if (connection.apiKey) headers.authorization = `Bearer ${connection.apiKey}`;
-  return requestProviderJson(
-    {
-      fetcher: input.fetcher ?? defaultFetcher,
-      url: `${connection.baseUrl}/chat/completions`,
-      init: {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'user', content: buildGenerationPrompt(generation) }],
-          temperature: 0.65,
-          max_tokens: 3500,
-        }),
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
+  const requestOnce = (prompt: string) =>
+    requestProviderJson(
+      {
+        fetcher: input.fetcher ?? defaultFetcher,
+        url: `${connection.baseUrl}/chat/completions`,
+        init: {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.65,
+            max_tokens: generationMaxTokens(target),
+          }),
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+        },
+        signal: input.signal,
+        timeoutMs: input.timeoutMs ?? 60_000,
+        local: connection.local,
+        cancelMessage: 'Generation cancelled locally. The provider may still complete a request already received; no automatic retry was made.',
+        kind: 'chat',
       },
-      signal: input.signal,
-      timeoutMs: input.timeoutMs ?? 60_000,
-      local: connection.local,
-      cancelMessage: 'Generation cancelled locally. The provider may still complete a request already received; no automatic retry was made.',
-      kind: 'chat',
-    },
-    (payload) => {
-      const content = extractChatCompletionContent(payload);
-      const parsed = parseGeneratedPassageContent(content);
-      const validation = validateGeneratedText(parsed.text, generation.targetStandardizedWords);
-      if (!validation.safe) {
-        throw new Error(validation.warnings.join(' ') || 'The provider returned text that cannot be saved.');
-      }
-      return {
-        title: parsed.title || `${generation.subject} · synthetic passage`,
-        text: validation.text,
-      };
-    },
-  );
+      (payload) => {
+        const { content, finishReason } = extractChatCompletion(payload);
+        if (finishReason === 'length') {
+          throw new Error(
+            'The provider stopped because it reached the output-token limit before finishing the passage. No passage was saved; try again or choose a different model.',
+          );
+        }
+        const parsed = parseGeneratedPassageContent(content);
+        const validation = validateGeneratedText(parsed.text, target);
+        if (!validation.safe) {
+          throw new Error(validation.warnings.join(' ') || 'The provider returned text that cannot be saved.');
+        }
+        return { title: parsed.title, text: validation.text, words: standardizedWordCount(validation.text) };
+      },
+    );
+  let result = await requestOnce(buildGenerationPrompt(generation));
+  if (result.words < minimumWords) {
+    result = await requestOnce(buildGenerationPrompt(generation, { previousStandardizedWords: result.words }));
+  }
+  if (result.words < minimumWords) {
+    throw new Error(
+      `The provider returned a passage shorter than requested: ${result.words.toFixed(1)} standardized words versus the ${target}-word target (minimum ${Math.ceil(minimumWords)}). No passage was saved. Try again or choose a different model.`,
+    );
+  }
+  return {
+    title: result.title || `${generation.subject} · synthetic passage`,
+    text: trimGeneratedText(result.text, target),
+  };
 }

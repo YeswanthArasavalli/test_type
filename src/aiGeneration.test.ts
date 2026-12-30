@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI_PROVIDER_PRESETS,
+  buildGenerationPrompt,
   discoverProviderModels,
   isLocalProviderBaseUrl,
   parseGeneratedPassageContent,
@@ -11,13 +12,14 @@ import {
   validateProviderBaseUrl,
   validateProviderConnection,
 } from './aiGeneration';
+import { standardizedWordCount } from './passageAudit';
 import { generateRequest } from '../api/generate';
 
 const input = {
   category: 'Legal English',
   subject: 'Administrative appeal',
   difficulty: 'Expert',
-  targetStandardizedWords: 100,
+  targetStandardizedWords: 170,
   durationMinutes: 5,
   targetWpm: 45,
   punctuationComplexity: 'Advanced',
@@ -40,6 +42,28 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+function makePassageText(target: number, ratio = 1) {
+  const goal = target * 5 * ratio;
+  const paragraphs: string[] = [];
+  let length = 0;
+  let sentenceNumber = 0;
+  while (length < goal) {
+    const sentences: string[] = [];
+    for (let index = 0; index < 4; index++) {
+      sentenceNumber++;
+      const sentence = `Paragraph ${paragraphs.length + 1} sentence ${sentenceNumber} reviews the administrative record, the supporting documents, and the written reasons for decision ${sentenceNumber}.`;
+      sentences.push(sentence);
+      length += sentence.length + 1;
+    }
+    paragraphs.push(sentences.join(' '));
+  }
+  return paragraphs.join('\n\n');
+}
+
+function chatContent(content: string, finishReason = 'stop') {
+  return jsonResponse({ choices: [{ finish_reason: finishReason, message: { content } }] });
 }
 
 describe('optional AI generation', () => {
@@ -387,5 +411,116 @@ describe('BYOK chat completion parsing and requests', () => {
     controller.abort();
     await expect(pending).rejects.toThrow(/Generation cancelled locally/u);
     expect(cancelledCalls).toBe(1);
+  });
+
+  it('describes the target in characters and approximate English words and scales max_tokens with target length', async () => {
+    const generation900 = validateGenerationInput({ ...input, targetStandardizedWords: 900 });
+    const prompt = buildGenerationPrompt(generation900);
+    expect(prompt).toContain('4500 characters including spaces');
+    expect(prompt).toContain('900 standardized words');
+    expect(prompt).toMatch(/about 750 English words/u);
+    expect(prompt).not.toContain('Approximate standardized length: 900 words');
+
+    const generation2500 = validateGenerationInput({ ...input, targetStandardizedWords: 2500 });
+    const bodies: Array<{ max_tokens?: number }> = [];
+    const fetcher = (async (_rawUrl: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as { max_tokens?: number });
+      return chatContent(JSON.stringify({ title: 'Scaled', text: makePassageText(2500) }));
+    }) as typeof fetch;
+    const result = await requestProviderPassage({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'gpt-alpha',
+      generation: generation2500,
+      fetcher,
+    });
+    expect(result.title).toBe('Scaled');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.max_tokens).toBeGreaterThan(5000);
+  });
+
+  it('trims an overlong passage at a sentence boundary instead of accepting far more than the target', async () => {
+    const generation = validateGenerationInput({ ...input, targetStandardizedWords: 900 });
+    const overlong = makePassageText(900, 2);
+    let calls = 0;
+    const fetcher = (async () => {
+      calls++;
+      return chatContent(JSON.stringify({ title: 'Too long', text: overlong }));
+    }) as typeof fetch;
+    const result = await requestProviderPassage({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'gpt-alpha',
+      generation,
+      fetcher,
+    });
+    const words = standardizedWordCount(result.text);
+    expect(calls).toBe(1);
+    expect(words).toBeLessThanOrEqual(900 * 1.1);
+    expect(words).toBeGreaterThanOrEqual(900 * 0.8);
+    expect(result.text.endsWith('.')).toBe(true);
+    expect(overlong.startsWith(result.text)).toBe(true);
+  });
+
+  it('regenerates once when a passage is far below the target and includes the previous length feedback', async () => {
+    const generation = validateGenerationInput({ ...input, targetStandardizedWords: 900 });
+    const shortText = makePassageText(900, 0.3);
+    const goodText = makePassageText(900, 1);
+    const prompts: string[] = [];
+    const fetcher = (async (_rawUrl: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
+      prompts.push(body.messages[0]!.content);
+      return chatContent(JSON.stringify({ title: 'Retried', text: prompts.length === 1 ? shortText : goodText }));
+    }) as typeof fetch;
+    const result = await requestProviderPassage({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'gpt-alpha',
+      generation,
+      fetcher,
+    });
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toMatch(/previous attempt/iu);
+    expect(prompts[1]).toContain('299.0 standardized words');
+    expect(result).toEqual({ title: 'Retried', text: goodText });
+  });
+
+  it('rejects a passage that is still too short after one regeneration attempt', async () => {
+    const generation = validateGenerationInput({ ...input, targetStandardizedWords: 900 });
+    const shortText = makePassageText(900, 0.3);
+    let calls = 0;
+    const fetcher = (async () => {
+      calls++;
+      return chatContent(JSON.stringify({ title: 'Still short', text: shortText }));
+    }) as typeof fetch;
+    await expect(
+      requestProviderPassage({
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-test',
+        model: 'gpt-alpha',
+        generation,
+        fetcher,
+      }),
+    ).rejects.toThrow(/shorter.*299\.0 standardized words.*minimum 720/iu);
+    expect(calls).toBe(2);
+  });
+
+  it('reports a truncated provider response when finish_reason is length', async () => {
+    const generation = validateGenerationInput({ ...input, targetStandardizedWords: 900 });
+    let calls = 0;
+    const fetcher = (async () => {
+      calls++;
+      return chatContent(JSON.stringify({ title: 'Truncated', text: makePassageText(900, 1) }), 'length');
+    }) as typeof fetch;
+    await expect(
+      requestProviderPassage({
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-test',
+        model: 'gpt-alpha',
+        generation,
+        fetcher,
+      }),
+    ).rejects.toThrow(/output-token limit/iu);
+    expect(calls).toBe(1);
   });
 });

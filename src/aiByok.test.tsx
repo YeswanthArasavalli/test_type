@@ -5,10 +5,12 @@ import { GenerationPanel } from './Phase3';
 import { buildBackup, clearUserData, saveCustomPassage, type CustomPassage } from './storage';
 
 const sentinelKey = 'sk-byok-local-sentinel-9f3a7c2e';
-const generatedText = Array.from(
-  { length: 8 },
-  (_, index) =>
-    `Paragraph ${index + 1} records the administrative review, the supporting documents, the hearing notes, and the written reasons for a fair decision.`,
+const generatedText = Array.from({ length: 8 }, (_, index) =>
+  Array.from(
+    { length: 4 },
+    (_, sentence) =>
+      `Paragraph ${index + 1}, sentence ${sentence + 1}, records the administrative review, the supporting documents, the hearing notes, and the written reasons for a fair decision.`,
+  ).join(' '),
 ).join('\n\n');
 
 function jsonResponse(body: unknown) {

@@ -33,7 +33,7 @@ test('Phase 5H backups import with a compatibility warning and newer minimum ver
 });
 
 test('BYOK AI flow discovers models, generates via mocked provider responses, saves with Hard Copy, and persists provider settings locally',async({page})=>{
- const text=Array.from({length:10},(_,i)=>`Paragraph ${i+1} explains how an administrative officer verifies the record, identifies a discrepancy, and states a reasoned response for the affected party.`).join('\n\n');
+ const text=Array.from({length:8},(_,i)=>Array.from({length:4},(_,j)=>`Paragraph ${i+1}, sentence ${j+1}, records the administrative review, the supporting documents, the hearing notes, and the written reasons for a fair decision.`).join(' ')).join('\n\n');
  const key='sk-byok-e2e-local-sentinel-4c1d9a77';
  type ProviderCall={method:string;url:string;authorization:string;body:{model?:string;messages?:Array<{content?:string}>}|null};
  const calls:ProviderCall[]=[];const external:string[]=[];const localApi:string[]=[];let hold=false;
